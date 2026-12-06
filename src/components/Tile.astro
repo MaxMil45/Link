@@ -21,7 +21,7 @@ const ago = (iso: string) => {
 
 // Contribution graph: bucket each day into 5 levels by quartiles of active days.
 let graph: { cells: { x: number; y: number; level: number }[]; width: number } | null = null;
-if (tile.kind === 'graph') {
+if (tile.kind === 'graph' && tile.data) {
   const counts = tile.data.weeks.flat().filter((n) => n > 0).sort((a, b) => a - b);
   const q = (p: number) => counts[Math.floor((counts.length - 1) * p)] ?? 1;
   const cuts = [q(0.25), q(0.5), q(0.75)];
@@ -71,19 +71,28 @@ if (tile.kind === 'graph') {
     )
   }
   {
-    tile.kind === 'graph' && graph && (
+    tile.kind === 'graph' && (
       <>
         <div class="tile-top">
           <span class="eyebrow">@{tile.user} on GitHub</span>
           <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
         </div>
         <div class="tile-body">
-          <h2 class="tile-title">
-            <span class="num">{tile.data.total.toLocaleString('en-GB')}</span> contributions in the last year
-          </h2>
-          <div class="graph-wrap"><svg class="graph" viewBox={`0 0 ${graph.width} 88`} role="img" aria-label={`${tile.data.total} contributions in the last year`}>
-            {graph.cells.map((c) => <rect x={c.x * 13} y={c.y * 13} width="10" height="10" rx="2.5" class={`l${c.level}`} />)}
-          </svg></div>
+          {tile.data && graph ? (
+            <>
+              <h2 class="tile-title">
+                <span class="num">{tile.data.total.toLocaleString('en-GB')}</span> contributions in the last year
+              </h2>
+              <div class="graph-wrap"><svg class="graph" viewBox={`0 0 ${graph.width} 88`} role="img" aria-label={`${tile.data.total} contributions in the last year`}>
+                {graph.cells.map((c) => <rect x={c.x * 13} y={c.y * 13} width="10" height="10" rx="2.5" class={`l${c.level}`} />)}
+              </svg></div>
+            </>
+          ) : (
+            <>
+              <h2 class="tile-title">Contribution calendar</h2>
+              <p class="tile-desc">Set a GitHub token for this build to show your activity here.</p>
+            </>
+          )}
         </div>
       </>
     )

@@ -1,18 +1,17 @@
 # Tessera config. Edit this file, push, and your page rebuilds.
 # Full reference: see README.md
 
-name: Max Murphy
+name: Maximilian Murphy
 bio: Software engineering student at the University of Portsmouth. Rust, C#, TypeScript and chess.
 
 # A local image path (./me.jpg) or "github:<username>" to use your GitHub avatar.
 avatar: github:MaxMil45
 
 theme:
-  # With no seed, the palette is generated from your avatar.
-  # Generate a seed from any photo at /builder, then paste it here:
-  # seed: "#7c6cf0"
-  # seed2: "#2fb3a3"
-  mode: auto # auto | dark | light
+  # Deep sea blue-green, shifting to marble tones as you scroll.
+  seed: "#124f65"
+  seed2: "#3c795d"
+  mode: dark # auto | dark | light
 
 tiles:
   - type: link
@@ -29,17 +28,15 @@ tiles:
     size: 2x1
     repo: MaxMil45/Chess_Project
 
+  - type: link
+    size: 2x1
+    title: LeetCode solutions
+    description: Python solutions and practice notes.
+    url: https://github.com/MaxMil45/LeetCode-Python
+
   - type: note
     size: 2x1
     text: Top University of Portsmouth team at UKIEPC.
-
-  - type: social
-    network: GitHub
-    url: https://github.com/MaxMil45
-
-  - type: link
-    title: LeetCode solutions
-    url: https://github.com/MaxMil45/LeetCode-Python
 
   - type: github-graph
     size: 4x1

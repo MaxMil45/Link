@@ -12,7 +12,7 @@ import { DEFAULT_SEED, seedFromHex, seedFromPixels, type Seed } from './palette'
 export type Tile =
   | { kind: 'link'; size: TileSize; url: string; title: string; description?: string; label?: string; icon: string | null }
   | { kind: 'repo'; size: TileSize; url: string; data: RepoData }
-  | { kind: 'graph'; size: TileSize; url: string; user: string; data: GraphData }
+  | { kind: 'graph'; size: TileSize; url: string; user: string; data: GraphData | null }
   | { kind: 'lichess'; size: TileSize; url: string; data: LichessData }
   | { kind: 'note'; size: TileSize; text: string };
 
@@ -76,9 +76,7 @@ async function resolveTile(t: TileConfig): Promise<Tile> {
     case 'github-graph': {
       const url = `https://github.com/${t.user}`;
       const data = await fetchGraph(t.user);
-      return data
-        ? { kind: 'graph', size: t.size, url, user: t.user, data }
-        : { kind: 'link', size: t.size, url, title: 'Contributions', label: `@${t.user} on GitHub`, icon: await fetchFavicon(url) };
+      return { kind: 'graph', size: t.size, url, user: t.user, data };
     }
     case 'lichess': {
       const url = `https://lichess.org/@/${t.user}`;
