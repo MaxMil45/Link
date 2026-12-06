@@ -1,0 +1,59 @@
+# Tessera config. Edit this file, push, and your page rebuilds.
+# Full reference: see README.md
+
+name: Max Murphy
+bio: Software engineering student at the University of Portsmouth. Rust, C#, TypeScript and chess.
+
+# A local image path (./me.jpg) or "github:<username>" to use your GitHub avatar.
+avatar: github:MaxMil45
+
+theme:
+  # With no seed, the palette is generated from your avatar.
+  # Generate a seed from any photo at /builder, then paste it here:
+  # seed: "#7c6cf0"
+  # seed2: "#2fb3a3"
+  mode: auto # auto | dark | light
+
+tiles:
+  - type: link
+    size: 2x2
+    title: ContextFlow
+    description: Capture your environment. Preserve your progress. Resume exactly where you left off.
+    url: https://github.com/MaxMil45/ContextFlow
+
+  - type: github-repo
+    size: 2x1
+    repo: MaxMil45/Ownership
+
+  - type: github-repo
+    size: 2x1
+    repo: MaxMil45/Chess_Project
+
+  - type: note
+    size: 2x1
+    text: Top University of Portsmouth team at UKIEPC.
+
+  - type: social
+    network: GitHub
+    url: https://github.com/MaxMil45
+
+  - type: link
+    title: LeetCode solutions
+    url: https://github.com/MaxMil45/LeetCode-Python
+
+  - type: github-graph
+    size: 4x1
+    user: MaxMil45
+
+  # More tile types:
+  # - type: lichess
+  #   user: your-lichess-name
+  # - type: social
+  #   network: LinkedIn
+  #   url: https://www.linkedin.com/in/your-name
+  # Scheduled links appear only between two dates:
+  # - type: link
+  #   title: Hackathon demo
+  #   url: https://example.com
+  #   from: 2027-03-01
+  #   until: 2027-03-15

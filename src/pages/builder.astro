@@ -1,0 +1,206 @@
+---
+import Base from '../layouts/Base.astro';
+import { DEFAULT_SEED, seedToHex } from '../lib/palette';
+
+const home = import.meta.env.BASE_URL;
+const start = seedToHex(DEFAULT_SEED);
+---
+
+<Base title="Theme builder · Tessera" description="Drop in a photo and get a full, accessible theme built from its colours." seed={DEFAULT_SEED}>
+  <main class="page">
+    <header class="hero" style="--i:0">
+      <div class="hero-text">
+        <h1>Theme from a photo</h1>
+        <p class="bio">
+          Drop in any photo. Tessera finds its strongest colours and builds a full light and dark theme from them, with every text
+          colour checked for contrast. Nothing is uploaded; it all runs in your browser.
+        </p>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5"></circle>
+          <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path>
+        </svg>
+      </button>
+    </header>
+
+    <section class="grid">
+      <label class="tile s-2x2 drop" style="--i:1" data-drop>
+        <input type="file" accept="image/*" hidden data-file />
+        <img alt="" data-preview hidden />
+        <div class="drop-hint" data-hint>
+          <span class="icon"><span class="mono">+</span></span>
+          <div class="tile-body">
+            <h2 class="tile-title">Drop a photo here</h2>
+            <p class="tile-desc">or click to choose one. Paste works too.</p>
+          </div>
+        </div>
+      </label>
+
+      <div class="tile s-2x1" style="--i:2">
+        <span class="eyebrow">Palette</span>
+        <div class="swatches" data-swatches></div>
+      </div>
+
+      <div class="tile s-2x1" style="--i:3">
+        <div class="tile-top">
+          <span class="eyebrow">Paste into tessera.yml</span>
+          <button class="copy" type="button" data-copy>Copy</button>
+        </div>
+        <pre class="code" data-yaml>theme:
+  seed: "{start.seed}"
+  seed2: "{start.seed2}"</pre>
+      </div>
+
+      <a class="tile s-2x1 k-link" style="--i:4" href={home}>
+        <div class="tile-top">
+          <span class="icon"><span class="mono">T</span></span>
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg>
+        </div>
+        <div class="tile-body">
+          <span class="eyebrow">Preview</span>
+          <h2 class="tile-title">This is how a link tile looks</h2>
+        </div>
+      </a>
+
+      <div class="tile s-2x1 k-note" style="--i:5">
+        <p class="note">Every text colour on this page passes WCAG AA contrast.</p>
+      </div>
+    </section>
+
+    <footer class="footer"><a href={home}>Back to the page</a></footer>
+  </main>
+</Base>
+
+<style is:global>
+  .drop {
+    cursor: pointer;
+    justify-content: center;
+    border: 1.5px dashed var(--border);
+    transition: border-color 0.2s;
+  }
+  .drop:hover,
+  .drop.over {
+    border-color: var(--accent);
+  }
+  .drop img {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .drop.has-image .drop-hint {
+    display: none;
+  }
+  .drop-hint {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: var(--s2);
+  }
+  .swatch {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 12%, transparent);
+  }
+  .code {
+    margin: 0;
+    padding: var(--s3) var(--s4);
+    border-radius: 14px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: 13px/1.6 ui-monospace, 'Cascadia Code', Consolas, monospace;
+    overflow-x: auto;
+  }
+  .copy {
+    padding: var(--s1) var(--s3);
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: 600 12px var(--font-sans);
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  import { seedFromPixels, seedToHex, themeCss, tokens, type Seed } from '../lib/palette';
+
+  const root = document.documentElement;
+  const drop = document.querySelector<HTMLLabelElement>('[data-drop]')!;
+  const file = document.querySelector<HTMLInputElement>('[data-file]')!;
+  const preview = document.querySelector<HTMLImageElement>('[data-preview]')!;
+  const swatches = document.querySelector<HTMLDivElement>('[data-swatches]')!;
+  const yaml = document.querySelector<HTMLPreElement>('[data-yaml]')!;
+  const copy = document.querySelector<HTMLButtonElement>('[data-copy]')!;
+
+  const live = document.createElement('style');
+  document.head.append(live);
+  let seed: Seed | null = null;
+
+  function render() {
+    if (seed) live.textContent = themeCss(seed);
+    const css = getComputedStyle(root);
+    const names = ['bg', 'surface', 'surface-2', 'text', 'muted', 'accent', 'accent-2'];
+    const t = seed ? tokens(seed, root.dataset.theme === 'light' ? 'light' : 'dark') : null;
+    swatches.innerHTML = '';
+    for (const n of names) {
+      const el = document.createElement('div');
+      el.className = 'swatch';
+      const value = t ? t[n.replace(/-(\d)/, '$1')] : css.getPropertyValue(`--${n}`).trim();
+      el.style.background = value ?? '';
+      el.title = `${n}: ${value}`;
+      swatches.append(el);
+    }
+  }
+
+  async function useImage(blob: Blob) {
+    const url = URL.createObjectURL(blob);
+    preview.src = url;
+    preview.hidden = false;
+    drop.classList.add('has-image');
+    await preview.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    // Centre-crop to a square, like the build does with sharp.
+    const s = Math.min(preview.naturalWidth, preview.naturalHeight);
+    ctx.drawImage(preview, (preview.naturalWidth - s) / 2, (preview.naturalHeight - s) / 2, s, s, 0, 0, 64, 64);
+    seed = seedFromPixels(ctx.getImageData(0, 0, 64, 64).data, 4);
+    const hex = seedToHex(seed);
+    yaml.textContent = `theme:\n  seed: "${hex.seed}"\n  seed2: "${hex.seed2}"`;
+    render();
+  }
+
+  file.addEventListener('change', () => file.files?.[0] && useImage(file.files[0]));
+  drop.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    drop.classList.add('over');
+  });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    const f = e.dataTransfer?.files[0];
+    if (f?.type.startsWith('image/')) useImage(f);
+  });
+  document.addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'));
+    if (f) useImage(f);
+  });
+  copy.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(yaml.textContent ?? '');
+    copy.textContent = 'Copied';
+    setTimeout(() => (copy.textContent = 'Copy'), 1500);
+  });
+
+  // Swatches follow the light/dark toggle.
+  new MutationObserver(render).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  render();
+</script>

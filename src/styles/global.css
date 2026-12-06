@@ -1,0 +1,475 @@
+/*
+ * Tessera design system.
+ * Colour tokens (--bg, --surface, --accent...) are generated per page in palette.ts.
+ * Everything here uses only those tokens, so any photo gives a coherent theme.
+ */
+
+:root {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+
+  /* One spacing scale, nothing off it. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  --radius: 24px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --row: 156px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Background: two soft colour fields from the theme's hues, plus fine grain. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vmax 45vmax at 12% -10%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(50vmax 40vmax at 100% 110%, color-mix(in oklab, var(--accent-2) 16%, transparent), transparent 70%),
+    var(--bg);
+}
+
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Page */
+
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--s7) var(--s5) var(--s6);
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+  margin-bottom: var(--s6);
+  animation: rise 0.7s var(--ease) both;
+}
+
+.avatar {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 12px 32px -12px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.avatar.mono {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 400 48px/1 var(--font-serif);
+}
+
+.hero-text {
+  flex: 1;
+  min-width: 0;
+}
+
+h1 {
+  margin: 0;
+  font: 400 clamp(40px, 7vw, 60px) / 1 var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+.bio {
+  margin: var(--s3) 0 0;
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: 17px;
+  text-wrap: pretty;
+}
+
+.theme-toggle {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: color 0.2s, transform 0.2s var(--ease);
+}
+
+.theme-toggle:hover {
+  color: var(--text);
+  transform: rotate(30deg);
+}
+
+.theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* Bento grid */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--row), auto);
+  grid-auto-flow: dense;
+  gap: 14px;
+}
+
+.s-2x1 { grid-column: span 2; }
+.s-2x2 { grid-column: span 2; grid-row: span 2; }
+.s-4x1 { grid-column: 1 / -1; }
+
+@media (max-width: 640px) {
+  :root { --row: 140px; }
+  .page { padding: var(--s6) var(--s4) var(--s5); }
+  .hero {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: 'avatar . toggle' 'text text text';
+    align-items: start;
+    gap: var(--s4);
+  }
+  .hero .avatar { grid-area: avatar; }
+  .hero-text { grid-area: text; }
+  .theme-toggle { grid-area: toggle; }
+  .avatar { width: 72px; height: 72px; border-radius: 22px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .s-4x1 { grid-column: span 2; }
+}
+
+/* Tiles */
+
+.tile {
+  --mx: 50%;
+  --my: 50%;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-width: 0;
+  padding: var(--s5);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    inset 0 1px 0 0 color-mix(in oklab, var(--text) 6%, transparent),
+    0 1px 2px color-mix(in oklab, var(--bg) 60%, transparent),
+    0 10px 30px -18px color-mix(in oklab, var(--bg) 90%, black);
+  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
+  animation: rise 0.7s var(--ease) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+
+/* Glow that follows the cursor. */
+.tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(320px circle at var(--mx) var(--my), color-mix(in oklab, var(--accent) 16%, transparent), transparent 70%);
+  transition: opacity 0.35s;
+}
+
+a.tile:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, var(--border)),
+    inset 0 1px 0 0 color-mix(in oklab, var(--text) 8%, transparent),
+    0 18px 40px -20px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+
+a.tile:hover::before {
+  opacity: 1;
+}
+
+a.tile:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.tile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.icon img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.icon .mono {
+  font: 400 24px/1 var(--font-serif);
+  color: var(--accent);
+}
+
+.arrow {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.35s var(--ease), stroke 0.2s;
+}
+
+a.tile:hover .arrow {
+  stroke: var(--accent);
+  transform: translate(2px, -2px);
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.tile-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The 2x2 hero tile gets display type. */
+.s-2x2.k-link .tile-title {
+  font: 400 clamp(32px, 5vw, 44px) / 1.05 var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+.s-2x2.k-link .tile-desc {
+  font-size: 15px;
+  -webkit-line-clamp: 4;
+}
+
+.s-2x2.k-link {
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 60%),
+    radial-gradient(90% 70% at 0% 100%, color-mix(in oklab, var(--accent-2) 14%, transparent), transparent 60%),
+    var(--surface);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: var(--s1) 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-2);
+}
+
+.num {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.6em;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: lining-nums;
+}
+
+/* Note */
+
+.k-note {
+  justify-content: flex-end;
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--accent-2) 12%, transparent), transparent 60%),
+    var(--surface);
+}
+
+.note {
+  margin: 0;
+  font-variant-numeric: lining-nums;
+  font: italic 400 clamp(22px, 3vw, 26px) / 1.2 var(--font-serif);
+  text-wrap: balance;
+}
+
+/* Contribution graph */
+
+/* On narrow screens the graph keeps a readable size and shows the latest weeks. */
+.graph-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--s2);
+  overflow: hidden;
+}
+
+.graph {
+  flex: none;
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+}
+
+.graph rect { fill: var(--accent); }
+.graph .l0 { fill: var(--text); fill-opacity: 0.07; }
+.graph .l1 { fill-opacity: 0.3; }
+.graph .l2 { fill-opacity: 0.5; }
+.graph .l3 { fill-opacity: 0.72; }
+.graph .l4 { fill-opacity: 1; }
+
+/* Lichess ratings */
+
+.ratings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  margin: 0;
+}
+
+.ratings dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ratings dd {
+  margin: 0;
+}
+
+/* Footer */
+
+.footer {
+  margin-top: var(--s7);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.footer a {
+  text-decoration-color: color-mix(in oklab, var(--muted) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.footer a:hover {
+  color: var(--accent);
+}
+
+/* Motion */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.35s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

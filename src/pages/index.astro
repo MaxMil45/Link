@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import Tile from '../components/Tile.astro';
+import { buildPage } from '../lib/build';
+
+const { config, avatar, seed, tiles } = await buildPage();
+const builder = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/builder`;
+---
+
+<Base title={config.name} description={config.bio} seed={seed} mode={config.theme.mode}>
+  <main class="page">
+    <header class="hero" style="--i:0">
+      {avatar ? <img class="avatar" src={avatar} alt="" width="96" height="96" /> : <div class="avatar mono">{config.name[0]}</div>}
+      <div class="hero-text">
+        <h1>{config.name}</h1>
+        {config.bio && <p class="bio">{config.bio}</p>}
+      </div>
+      {
+        config.theme.mode === 'auto' && (
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5" />
+              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+            </svg>
+          </button>
+        )
+      }
+    </header>
+
+    <section class="grid" aria-label="Links">
+      {tiles.map((tile, i) => <Tile tile={tile} index={i + 1} />)}
+    </section>
+
+    <footer class="footer">
+      Made with <a href="https://github.com/MaxMil45/Link">Tessera</a> · <a href={builder}>Make a theme from a photo</a>
+    </footer>
+  </main>
+</Base>

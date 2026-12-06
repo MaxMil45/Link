@@ -1,0 +1,110 @@
+---
+import type { Tile } from '../lib/build';
+
+interface Props {
+  tile: Tile;
+  index: number;
+}
+
+const { tile, index } = Astro.props;
+const Tag = tile.kind === 'note' ? 'div' : 'a';
+const href = tile.kind === 'note' ? undefined : tile.url;
+const external = href && !href.startsWith('mailto:') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+
+const ago = (iso: string) => {
+  const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  if (days < 30) return rtf.format(-days, 'day');
+  if (days < 365) return rtf.format(-Math.round(days / 30), 'month');
+  return rtf.format(-Math.round(days / 365), 'year');
+};
+
+// Contribution graph: bucket each day into 5 levels by quartiles of active days.
+let graph: { cells: { x: number; y: number; level: number }[]; width: number } | null = null;
+if (tile.kind === 'graph') {
+  const counts = tile.data.weeks.flat().filter((n) => n > 0).sort((a, b) => a - b);
+  const q = (p: number) => counts[Math.floor((counts.length - 1) * p)] ?? 1;
+  const cuts = [q(0.25), q(0.5), q(0.75)];
+  const level = (n: number) => (n === 0 ? 0 : 1 + cuts.filter((c) => n > c).length);
+  graph = {
+    width: tile.data.weeks.length * 13 - 3,
+    cells: tile.data.weeks.flatMap((w, x) => w.map((n, y) => ({ x, y, level: level(n) }))),
+  };
+}
+---
+
+<Tag class:list={['tile', `s-${tile.size}`, `k-${tile.kind}`]} style={`--i:${index}`} href={href} {...external}>
+  {
+    tile.kind === 'link' && (
+      <>
+        <div class="tile-top">
+          <span class="icon">
+            {tile.icon ? <img src={tile.icon} alt="" width="28" height="28" /> : <span class="mono">{tile.title[0]}</span>}
+          </span>
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+        </div>
+        <div class="tile-body">
+          {tile.label && <span class="eyebrow">{tile.label}</span>}
+          <h2 class="tile-title">{tile.title}</h2>
+          {tile.description && <p class="tile-desc">{tile.description}</p>}
+        </div>
+      </>
+    )
+  }
+  {
+    tile.kind === 'repo' && (
+      <>
+        <div class="tile-top">
+          <span class="eyebrow">Repository</span>
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+        </div>
+        <div class="tile-body">
+          <h2 class="tile-title">{tile.data.name}</h2>
+          {tile.data.description && <p class="tile-desc">{tile.data.description}</p>}
+          <p class="meta">
+            <span>★ {tile.data.stars}</span>
+            {tile.data.language && <span><i class="dot" />{tile.data.language}</span>}
+            <span>Updated {ago(tile.data.pushedAt)}</span>
+          </p>
+        </div>
+      </>
+    )
+  }
+  {
+    tile.kind === 'graph' && graph && (
+      <>
+        <div class="tile-top">
+          <span class="eyebrow">@{tile.user} on GitHub</span>
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+        </div>
+        <div class="tile-body">
+          <h2 class="tile-title">
+            <span class="num">{tile.data.total.toLocaleString('en-GB')}</span> contributions in the last year
+          </h2>
+          <div class="graph-wrap"><svg class="graph" viewBox={`0 0 ${graph.width} 88`} role="img" aria-label={`${tile.data.total} contributions in the last year`}>
+            {graph.cells.map((c) => <rect x={c.x * 13} y={c.y * 13} width="10" height="10" rx="2.5" class={`l${c.level}`} />)}
+          </svg></div>
+        </div>
+      </>
+    )
+  }
+  {
+    tile.kind === 'lichess' && (
+      <>
+        <div class="tile-top">
+          <span class="eyebrow">Lichess · @{tile.data.username}</span>
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+        </div>
+        <dl class="ratings">
+          {tile.data.ratings.map((r) => (
+            <div>
+              <dt>{r.name}</dt>
+              <dd class="num">{r.rating}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    )
+  }
+  {tile.kind === 'note' && <p class="note">{tile.text}</p>}
+</Tag>

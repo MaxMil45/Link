@@ -1,0 +1,71 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/instrument-serif';
+import '@fontsource/instrument-serif/400-italic.css';
+import '../styles/global.css';
+import { themeCss, type Seed } from '../lib/palette';
+
+interface Props {
+  title: string;
+  description?: string;
+  seed: Seed;
+  mode?: 'auto' | 'dark' | 'light';
+}
+
+const { title, description = '', seed, mode = 'auto' } = Astro.props;
+const css = themeCss(seed);
+const favicon = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/favicon.svg`;
+---
+
+<!doctype html>
+<html lang="en" data-mode={mode} data-theme={mode === 'light' ? 'light' : 'dark'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="profile" />
+    <link rel="icon" href={favicon} type="image/svg+xml" />
+    <style is:inline set:html={css}></style>
+    <script is:inline>
+      // Runs before first paint so the page never flashes the wrong theme.
+      (() => {
+        const root = document.documentElement;
+        if (root.dataset.mode !== 'auto') return;
+        const saved = localStorage.getItem('tessera-theme');
+        root.dataset.theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true"></div>
+    <slot />
+    <script>
+      // Theme toggle, with a cross-fade where View Transitions are supported.
+      const root = document.documentElement;
+      document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          const apply = () => {
+            root.dataset.theme = next;
+            localStorage.setItem('tessera-theme', next);
+          };
+          const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if ('startViewTransition' in document && !reduce) document.startViewTransition(apply);
+          else apply();
+        });
+      });
+
+      // Cursor-following glow on tiles: one listener for the whole page.
+      document.addEventListener('pointermove', (e) => {
+        const tile = (e.target as Element | null)?.closest?.<HTMLElement>('.tile');
+        if (!tile) return;
+        const r = tile.getBoundingClientRect();
+        tile.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        tile.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    </script>
+  </body>
+</html>
