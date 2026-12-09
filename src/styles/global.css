@@ -359,7 +359,8 @@ h1 {
   transition: border-color 0.25s var(--ease), background 0.25s var(--ease), transform 0.25s var(--ease);
 }
 
-.github-cta:hover {
+.github-cta:hover,
+.github-cta:focus-visible {
   transform: translateY(-2px);
   border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
   background: var(--surface-2);
@@ -709,8 +710,20 @@ a.tile:hover {
     0 18px 36px -22px rgb(34 62 56 / 22%);
 }
 
-a.tile:hover::before {
+a.tile:hover::before,
+a.tile:focus-visible::before {
   opacity: 1;
+}
+
+a.tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  transform: translateY(-2px);
+}
+
+a.tile:focus-visible .arrow {
+  stroke: var(--accent);
+  transform: translate(2px, -2px);
 }
 
 a.tile:active {
