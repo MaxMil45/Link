@@ -35,6 +35,7 @@ const start = seedToHex(DEFAULT_SEED);
             <p class="tile-desc">or click to choose one. Paste works too.</p>
           </div>
         </div>
+        <p class="upload-status" role="status" aria-live="polite" data-upload-status></p>
       </label>
 
       <div class="tile s-2x1" style="--i:2">
@@ -99,6 +100,22 @@ const start = seedToHex(DEFAULT_SEED);
     flex-direction: column;
     gap: var(--s4);
   }
+  .upload-status {
+    position: absolute;
+    inset-inline: var(--s4);
+    bottom: var(--s4);
+    z-index: 1;
+    margin: 0;
+    padding: var(--s2) var(--s3);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--surface) 88%, transparent);
+    color: var(--text);
+    font-size: 12px;
+    text-align: center;
+  }
+  .upload-status:empty {
+    display: none;
+  }
   .swatches {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
@@ -136,6 +153,7 @@ const start = seedToHex(DEFAULT_SEED);
   const drop = document.querySelector<HTMLLabelElement>('[data-drop]')!;
   const file = document.querySelector<HTMLInputElement>('[data-file]')!;
   const preview = document.querySelector<HTMLImageElement>('[data-preview]')!;
+  const uploadStatus = document.querySelector<HTMLParagraphElement>('[data-upload-status]')!;
   const swatches = document.querySelector<HTMLDivElement>('[data-swatches]')!;
   const yaml = document.querySelector<HTMLPreElement>('[data-yaml]')!;
   const copy = document.querySelector<HTMLButtonElement>('[data-copy]')!;
@@ -143,6 +161,8 @@ const start = seedToHex(DEFAULT_SEED);
   const live = document.createElement('style');
   document.head.append(live);
   let seed: Seed | null = null;
+  let previewUrl: string | null = null;
+  let imageRequest = 0;
 
   function render() {
     if (seed) live.textContent = themeCss(seed);
@@ -161,24 +181,49 @@ const start = seedToHex(DEFAULT_SEED);
   }
 
   async function useImage(blob: Blob) {
-    const url = URL.createObjectURL(blob);
-    preview.src = url;
-    preview.hidden = false;
-    drop.classList.add('has-image');
-    await preview.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    // Centre-crop to a square, like the build does with sharp.
-    const s = Math.min(preview.naturalWidth, preview.naturalHeight);
-    ctx.drawImage(preview, (preview.naturalWidth - s) / 2, (preview.naturalHeight - s) / 2, s, s, 0, 0, 64, 64);
-    seed = seedFromPixels(ctx.getImageData(0, 0, 64, 64).data, 4);
-    const hex = seedToHex(seed);
-    yaml.textContent = `theme:\n  seed: "${hex.seed}"\n  seed2: "${hex.seed2}"`;
-    render();
+    const request = ++imageRequest;
+    let url: string | null = null;
+    uploadStatus.textContent = 'Loading photo…';
+    try {
+      url = URL.createObjectURL(blob);
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (request !== imageRequest) return;
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error('Image has no dimensions');
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('Could not create an image canvas');
+      // Centre-crop to a square, like the build does with sharp.
+      const s = Math.min(image.naturalWidth, image.naturalHeight);
+      ctx.drawImage(image, (image.naturalWidth - s) / 2, (image.naturalHeight - s) / 2, s, s, 0, 0, 64, 64);
+      const nextSeed = seedFromPixels(ctx.getImageData(0, 0, 64, 64).data, 4);
+      const hex = seedToHex(nextSeed);
+
+      preview.src = url;
+      preview.hidden = false;
+      drop.classList.add('has-image');
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = url;
+      url = null;
+      seed = nextSeed;
+      yaml.textContent = `theme:\n  seed: "${hex.seed}"\n  seed2: "${hex.seed2}"`;
+      uploadStatus.textContent = 'Photo loaded. Theme updated.';
+      render();
+    } catch {
+      if (request === imageRequest) uploadStatus.textContent = 'Could not read that photo. Try another image file.';
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
   }
 
-  file.addEventListener('change', () => file.files?.[0] && useImage(file.files[0]));
+  file.addEventListener('change', () => {
+    const selected = file.files?.[0];
+    if (selected) void useImage(selected);
+    file.value = '';
+  });
   drop.addEventListener('dragover', (e) => {
     e.preventDefault();
     drop.classList.add('over');
@@ -188,11 +233,15 @@ const start = seedToHex(DEFAULT_SEED);
     e.preventDefault();
     drop.classList.remove('over');
     const f = e.dataTransfer?.files[0];
-    if (f?.type.startsWith('image/')) useImage(f);
+    if (f?.type.startsWith('image/')) void useImage(f);
+    else if (f) {
+      imageRequest++;
+      uploadStatus.textContent = 'Choose an image file to build a theme.';
+    }
   });
   document.addEventListener('paste', (e) => {
     const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'));
-    if (f) useImage(f);
+    if (f) void useImage(f);
   });
   let copyResetTimer = 0;
   copy.addEventListener('click', async () => {
