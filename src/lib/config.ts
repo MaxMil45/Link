@@ -5,6 +5,10 @@ import { z } from 'zod';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a hex colour like "#7c6cf0"');
 const size = z.enum(['1x1', '2x1', '2x2', '4x1']).default('1x1');
+const linkUrl = z.url().refine(
+  (value) => ['http:', 'https:', 'mailto:'].includes(new URL(value).protocol),
+  'must use http, https, or mailto',
+);
 
 // Every tile can be scheduled: it only appears between `from` and `until`.
 const base = {
@@ -18,13 +22,13 @@ const tile = z.discriminatedUnion('type', [
     type: z.literal('link'),
     title: z.string().min(1),
     description: z.string().optional(),
-    url: z.url(),
+    url: linkUrl,
     ...base,
   }),
   z.object({
     type: z.literal('social'),
     network: z.string().min(1),
-    url: z.url(),
+    url: linkUrl,
     ...base,
   }),
   z.object({
@@ -47,7 +51,15 @@ const tile = z.discriminatedUnion('type', [
     text: z.string().min(1),
     ...base,
   }),
-]);
+]).superRefine((entry, ctx) => {
+  if (entry.from && entry.until && entry.from > entry.until) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['until'],
+      message: 'must be on or after the "from" date',
+    });
+  }
+});
 
 const schema = z.object({
   name: z.string().min(1),
