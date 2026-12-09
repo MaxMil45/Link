@@ -21,6 +21,7 @@ It's static, free, and yours: no account, no subscription, no "made with" badge 
 ```bash
 npm install
 npm run dev        # http://localhost:4321
+npm test           # Run config and palette tests
 npm run check      # Type-check Astro & TypeScript files
 npm run build      # Build static site into dist/
 npm run preview    # Preview the built site locally
