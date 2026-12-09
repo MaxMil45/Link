@@ -42,8 +42,16 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString(
       (() => {
         const root = document.documentElement;
         if (root.dataset.mode !== 'auto') return;
-        const saved = localStorage.getItem('tessera-theme');
-        root.dataset.theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        let saved = null;
+        try {
+          saved = localStorage.getItem('tessera-theme');
+        } catch (error) {
+          console.warn('[tessera] could not read the saved theme preference.', error);
+        }
+        const savedTheme = saved === 'light' || saved === 'dark' ? saved : null;
+        const systemTheme = matchMedia('(prefers-color-scheme: light)');
+        root.dataset.themePreference = savedTheme ? 'saved' : 'system';
+        root.dataset.theme = savedTheme || (systemTheme.matches ? 'light' : 'dark');
       })();
     </script>
   </head>
@@ -54,12 +62,24 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString(
     <script>
       // Theme toggle, with a cross-fade where View Transitions are supported.
       const root = document.documentElement;
+      if (root.dataset.mode === 'auto' && root.dataset.themePreference !== 'saved') {
+        const systemTheme = matchMedia('(prefers-color-scheme: light)');
+        systemTheme.addEventListener('change', (event) => {
+          if (root.dataset.themePreference === 'system') root.dataset.theme = event.matches ? 'light' : 'dark';
+        });
+      }
+
       document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
           const apply = () => {
             root.dataset.theme = next;
-            localStorage.setItem('tessera-theme', next);
+            root.dataset.themePreference = 'saved';
+            try {
+              localStorage.setItem('tessera-theme', next);
+            } catch (error) {
+              console.warn('[tessera] could not save the theme preference; it will apply for this visit only.', error);
+            }
           };
           const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
           if ('startViewTransition' in document && !reduce) document.startViewTransition(apply);
