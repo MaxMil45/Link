@@ -9,6 +9,7 @@ import { isActive, loadConfig, type Config, type TileConfig, type TileSize } fro
 import { fetchFavicon, fetchGraph, fetchLichess, fetchRepo, type GraphData, type LichessData, type RepoData } from './live';
 import { DEFAULT_SEED, seedFromHex, seedFromPixels, type Seed } from './palette';
 
+/** Resolved tile data ready for rendering by `Tile.astro`. */
 export type Tile =
   | { kind: 'link'; size: TileSize; url: string; title: string; description?: string; label?: string; icon: string | null }
   | { kind: 'repo'; size: TileSize; url: string; data: RepoData }
@@ -16,6 +17,7 @@ export type Tile =
   | { kind: 'lichess'; size: TileSize; url: string; data: LichessData }
   | { kind: 'note'; size: TileSize; text: string };
 
+/** Fully assembled page payload produced at build time. */
 export interface Page {
   config: Config;
   avatar: string | null;
@@ -23,6 +25,7 @@ export interface Page {
   tiles: Tile[];
 }
 
+/** Load `tessera.yml`, derive theme seed & avatar, and resolve all active tiles. */
 export async function buildPage(): Promise<Page> {
   const config = loadConfig();
   const image = config.avatar ? await loadImage(config.avatar) : null;
