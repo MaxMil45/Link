@@ -44,6 +44,13 @@ const activityTiles = tiles.filter((tile) => tile.kind === 'graph');
               <span class="cta-arrow" aria-hidden="true">↗</span>
             </a>
           )}
+          <button class="github-cta copy-link-btn" type="button" data-copy-page aria-label="Copy link to this page">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon-stroke">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+            <span data-copy-label>Copy link</span>
+          </button>
           {config.theme.mode === 'auto' && (
             <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -150,5 +157,25 @@ const activityTiles = tiles.filter((tile) => tile.kind === 'graph');
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     updateScene();
+  }
+
+  const copyBtn = document.querySelector<HTMLButtonElement>('[data-copy-page]');
+  if (copyBtn) {
+    const label = copyBtn.querySelector<HTMLElement>('[data-copy-label]');
+    let resetTimer = 0;
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        if (label) label.textContent = 'Copied!';
+        copyBtn.dataset.copied = 'true';
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          if (label) label.textContent = 'Copy link';
+          delete copyBtn.dataset.copied;
+        }, 1800);
+      } catch {
+        // Clipboard permission denied or unavailable.
+      }
+    });
   }
 </script>

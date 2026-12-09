@@ -372,6 +372,24 @@ h1 {
   fill: currentColor;
 }
 
+.github-cta svg.icon-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.copy-link-btn {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.copy-link-btn[data-copied='true'] {
+  border-color: color-mix(in oklab, var(--accent) 65%, var(--border));
+  color: var(--accent);
+}
+
 .cta-arrow {
   color: var(--muted);
   transition: transform 0.25s var(--ease), color 0.25s var(--ease);
