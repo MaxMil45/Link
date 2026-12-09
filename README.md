@@ -21,6 +21,9 @@ It's static, free, and yours: no account, no subscription, no "made with" badge 
 ```bash
 npm install
 npm run dev        # http://localhost:4321
+npm run check      # Type-check Astro & TypeScript files
+npm run build      # Build static site into dist/
+npm run preview    # Preview the built site locally
 ```
 
 Live GitHub tiles work without a token, but the contribution graph needs one. Locally, if you use the GitHub CLI:
@@ -99,7 +102,9 @@ src/lib/build.ts         assembles the page data
 src/components/Tile.astro
 src/pages/index.astro    the page
 src/pages/builder.astro  theme builder
+src/pages/404.astro      custom 404 fallback page
 src/styles/global.css    design system
+public/robots.txt        search crawler rules
 ```
 
 ## Roadmap
