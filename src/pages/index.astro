@@ -18,7 +18,7 @@ const activityTiles = tiles.filter((tile) => tile.kind === 'graph');
 ---
 
 <Base title={config.name} description={config.bio} seed={seed} mode={config.theme.mode}>
-  <main class="page">
+  <main id="main-content" class="page">
     <header class="hero hero-profile" style="--i:0">
       <div class="hero-portrait" aria-hidden="true">
         {avatar ? <img src={avatar} alt="" width="640" height="640" /> : <div class="portrait-placeholder">MM</div>}
