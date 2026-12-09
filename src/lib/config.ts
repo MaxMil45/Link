@@ -63,10 +63,14 @@ const schema = z.object({
   tiles: z.array(tile).min(1),
 });
 
+/** Validated Tessera site configuration parsed from `tessera.yml`. */
 export type Config = z.infer<typeof schema>;
+/** Discriminated union of all supported tile entries in `tessera.yml`. */
 export type TileConfig = z.infer<typeof tile>;
+/** Bento grid footprint for a tile (`1x1`, `2x1`, `2x2`, or `4x1`). */
 export type TileSize = z.infer<typeof size>;
 
+/** Load and validate `tessera.yml` against the Zod schema. */
 export function loadConfig(path = resolve(process.cwd(), 'tessera.yml')): Config {
   const raw = parse(readFileSync(path, 'utf8'));
   const result = schema.safeParse(raw);
@@ -76,6 +80,7 @@ export function loadConfig(path = resolve(process.cwd(), 'tessera.yml')): Config
   return result.data;
 }
 
+/** Return true if a scheduled tile is active at `now`. */
 export function isActive(t: TileConfig, now = new Date()): boolean {
   if (t.from && now < t.from) return false;
   if (t.until && now > t.until) return false;
