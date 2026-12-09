@@ -1,4 +1,4 @@
-# Tessera
+# Tessera aka Linktree
 
 **A link-in-bio page that designs itself from your photo.**
 
