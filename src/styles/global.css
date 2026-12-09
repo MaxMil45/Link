@@ -1074,3 +1074,40 @@ a.tile:hover .arrow {
     will-change: auto;
   }
 }
+
+/* High contrast & print */
+
+@media (prefers-contrast: more) {
+  .hero,
+  .tile,
+  .github-cta,
+  .theme-toggle {
+    border-color: currentColor;
+  }
+  .tile {
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+}
+
+@media print {
+  .backdrop,
+  .skip-link,
+  .theme-toggle,
+  .copy-link-btn,
+  .marble-halo,
+  .marble-shadow {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .hero,
+  .tile {
+    break-inside: avoid;
+    background: #fff !important;
+    box-shadow: none !important;
+    border: 1px solid #bbb !important;
+  }
+}
