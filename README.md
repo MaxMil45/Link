@@ -13,6 +13,7 @@ It's static, free, and yours: no account, no subscription, no "made with" badge 
 - **Live tiles**: GitHub repo (stars, language, last update), contribution graph, Lichess ratings.
 - **Scheduled tiles** that only appear between two dates.
 - **Light and dark mode**, following the visitor's system setting, with a toggle.
+- **Social sharing previews** with a generated Open Graph and Twitter image.
 - **Accessible by default**: contrast-checked colours, keyboard focus states, reduced-motion support.
 - **Private by default**: favicons are fetched at build time, so visitors' browsers never call a third party.
 
@@ -104,6 +105,7 @@ src/lib/build.ts         assembles the page data
 src/components/Tile.astro
 src/pages/index.astro    the page
 src/pages/builder.astro  theme builder
+src/pages/og.png.ts      generated social preview image
 src/pages/404.astro      custom 404 fallback page
 src/styles/global.css    design system
 public/robots.txt        search crawler rules
@@ -112,7 +114,6 @@ public/robots.txt        search crawler rules
 ## Roadmap
 
 - [ ] QR code tile and share sheet
-- [ ] Generated Open Graph image
 - [ ] Privacy-friendly analytics (GoatCounter)
 - [ ] More live tiles: latest blog post, Spotify, LeetCode
 - [ ] Theme presets gallery
