@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import { loadConfig } from '../lib/config';
+import { DEFAULT_SEED, seedFromHex } from '../lib/palette';
+
+const config = loadConfig();
+const seed = config.theme.seed ? seedFromHex(config.theme.seed, config.theme.seed2) : DEFAULT_SEED;
+const home = import.meta.env.BASE_URL;
+---
+
+<Base title={`Page not found · ${config.name}`} description="The page you requested could not be found." seed={seed} mode={config.theme.mode}>
+  <main class="page">
+    <section class="hero" style="--i:0">
+      <div class="hero-content">
+        <p class="hero-label">Error <span aria-hidden="true">/</span> 404</p>
+        <div class="hero-text">
+          <h1>Page not found.</h1>
+          <p class="bio">This link doesn’t point to a page here. Head back to the main profile to see projects and links.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="github-cta" href={home}>
+            <span>Back to {config.name}</span>
+            <span class="cta-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>
