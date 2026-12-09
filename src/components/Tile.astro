@@ -9,7 +9,20 @@ interface Props {
 const { tile, index } = Astro.props;
 const Tag = tile.kind === 'note' ? 'div' : 'a';
 const href = tile.kind === 'note' ? undefined : tile.url;
-const external = href && !href.startsWith('mailto:') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+const isExternal = Boolean(href && !href.startsWith('mailto:'));
+const external = isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+const ariaLabel =
+  !isExternal
+    ? undefined
+    : tile.kind === 'link'
+      ? `${tile.title} (opens in a new tab)`
+      : tile.kind === 'repo'
+        ? `${tile.data.name} repository on GitHub (opens in a new tab)`
+        : tile.kind === 'graph'
+          ? `${tile.user} GitHub contributions (opens in a new tab)`
+          : tile.kind === 'lichess'
+            ? `${tile.data.username} on Lichess (opens in a new tab)`
+            : undefined;
 
 const ago = (iso: string) => {
   const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -33,7 +46,7 @@ if (tile.kind === 'graph' && tile.data) {
 }
 ---
 
-<Tag class:list={['tile', `s-${tile.size}`, `k-${tile.kind}`]} style={`--i:${index}`} href={href} {...external}>
+<Tag class:list={['tile', `s-${tile.size}`, `k-${tile.kind}`]} style={`--i:${index}`} href={href} aria-label={ariaLabel} {...external}>
   {
     tile.kind === 'link' && (
       <>
