@@ -45,7 +45,7 @@ const start = seedToHex(DEFAULT_SEED);
       <div class="tile s-2x1" style="--i:3">
         <div class="tile-top">
           <span class="eyebrow">Paste into tessera.yml</span>
-          <button class="copy" type="button" data-copy>Copy</button>
+          <button class="copy" type="button" data-copy aria-live="polite">Copy</button>
         </div>
         <pre class="code" data-yaml>theme:
   seed: "{start.seed}"
@@ -194,10 +194,16 @@ const start = seedToHex(DEFAULT_SEED);
     const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'));
     if (f) useImage(f);
   });
+  let copyResetTimer = 0;
   copy.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(yaml.textContent ?? '');
-    copy.textContent = 'Copied';
-    setTimeout(() => (copy.textContent = 'Copy'), 1500);
+    window.clearTimeout(copyResetTimer);
+    try {
+      await navigator.clipboard.writeText(yaml.textContent ?? '');
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = 'Copy unavailable';
+    }
+    copyResetTimer = window.setTimeout(() => (copy.textContent = 'Copy'), 1500);
   });
 
   // Swatches follow the light/dark toggle.
