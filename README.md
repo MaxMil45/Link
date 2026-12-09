@@ -68,6 +68,7 @@ tiles:
 | `note` | `text` | A short line in display type |
 
 Every tile also accepts `size`, and `from` / `until` dates to schedule it.
+Link and social URLs must use `http`, `https` or `mailto`. If both schedule dates are set, `from` must be on or before `until`.
 
 ## Theme builder
 
