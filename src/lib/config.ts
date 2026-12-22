@@ -61,6 +61,24 @@ const tile = z.discriminatedUnion('type', [
   }
 });
 
+// Projects shown as exhibits in the 3D scene and listed in the index below it.
+const project = z
+  .object({
+    /** Names the page section (`#knightforge`) and picks the exhibit in src/scene/exhibits. */
+    id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'must be lowercase letters, numbers and dashes'),
+    title: z.string().min(1),
+    summary: z.string().min(1),
+    tech: z.array(z.string().min(1)).min(1),
+    status: z.string().min(1),
+    url: linkUrl.optional(),
+    link: z.string().min(1).optional(),
+    /** Label for the button that runs the exhibit. */
+    control: z.string().min(1),
+    /** What the exhibit shows, for people who can't see it. */
+    scene: z.string().min(1),
+  })
+  .refine((p) => !p.url || p.link, { path: ['link'], message: 'a project with a url needs a link label' });
+
 const schema = z.object({
   name: z.string().min(1),
   bio: z.string().default(''),
@@ -72,11 +90,17 @@ const schema = z.object({
       mode: z.enum(['auto', 'dark', 'light']).default('auto'),
     })
     .default({ mode: 'auto' }),
+  projects: z
+    .array(project)
+    .default([])
+    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, 'every project needs a different id'),
   tiles: z.array(tile).min(1),
 });
 
 /** Validated Tessera site configuration parsed from `tessera.yml`. */
 export type Config = z.infer<typeof schema>;
+/** One project from the `projects` list. */
+export type Project = z.infer<typeof project>;
 /** Discriminated union of all supported tile entries in `tessera.yml`. */
 export type TileConfig = z.infer<typeof tile>;
 /** Bento grid footprint for a tile (`1x1`, `2x1`, `2x2`, or `4x1`). */

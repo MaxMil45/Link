@@ -1,0 +1,40 @@
+---
+import '@fontsource-variable/archivo/standard.css';
+import '@fontsource-variable/martian-mono';
+import '../styles/portfolio.css';
+import Meta from '../components/Meta.astro';
+import { themeCss, type Seed } from '../lib/palette';
+
+interface Props {
+  title: string;
+  description?: string;
+  seed: Seed;
+}
+
+const { title, description = '', seed } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <Meta title={title} description={description} dark />
+    <slot name="head" />
+    <style is:inline set:html={themeCss(seed)}></style>
+    <script is:inline>
+      // Decide before first paint: the live scene, or stills. Without JavaScript the stills stay.
+      (() => {
+        let live = false;
+        try {
+          live = !matchMedia('(prefers-reduced-motion: reduce)').matches && !!window.WebGL2RenderingContext;
+        } catch {
+          live = false;
+        }
+        document.documentElement.dataset.scene = live ? 'live' : 'still';
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <slot />
+  </body>
+</html>
