@@ -2,47 +2,124 @@
 # Full reference: see README.md
 
 name: Maximilian Murphy
-bio: Software engineering student at the University of Portsmouth. Rust, C#, TypeScript and chess.
+bio: Software engineering student in Portsmouth, building engines, developer tools and games.
 
-# A local image path (./me.jpg) or "github:<username>" to use your GitHub avatar.
+# A local image path (./me.jpg) or "github:<username>". Only used to pick theme
+# colours when no seed is set below.
 avatar: github:MaxMil45
 
 theme:
-  # Deep sea blue-green, shifting to marble tones as you scroll.
+  # Deep sea blue-green.
   seed: "#124f65"
   seed2: "#3c795d"
   mode: dark # auto | dark | light
 
-tiles:
-  - type: link
-    size: 2x2
+# The seven exhibits, in the order they stand around the figure. Each `id` matches
+# an exhibit in src/scene/exhibits; the text here is what visitors read.
+projects:
+  - id: knightforge
+    title: KnightForge
+    summary: Free chess training with Stockfish running entirely in your browser.
+    tech: [TypeScript, React, Stockfish WASM, Tauri]
+    status: Live
+    url: https://knight-ochre.vercel.app
+    link: Open KnightForge
+    control: Search the next position
+    scene: >-
+      A giant marble knight, half stone and half wireframe with a gear train inside, above a
+      chessboard. Stockfish's candidate lines branch over the board, then collapse to the best one.
+
+  - id: contextflow
     title: ContextFlow
-    description: Capture your environment. Preserve your progress. Resume exactly where you left off.
-    url: https://github.com/MaxMil45/ContextFlow
+    summary: Press one key and your whole Windows workspace comes back exactly where you left it.
+    tech: [Rust, Win32, Tauri, SQLite, React]
+    status: Live
+    url: https://contextflow-site.vercel.app
+    link: Visit ContextFlow
+    control: Restore the workspace
+    scene: >-
+      Glass windows drift around a carved marble desktop. When the marble Ctrl, Alt and W keys go
+      down, a signal runs to the frame and every window snaps back into its place.
 
-  - type: github-repo
-    size: 2x1
-    repo: MaxMil45/Ownership
+  - id: ownership
+    title: Ownership Engine
+    summary: A Rust engine that turns US ownership filings into events you can trace back to the evidence.
+    tech: [Rust, PostgreSQL, SEC EDGAR]
+    status: Open source
+    url: https://github.com/MaxMil45/Ownership
+    link: Read the source
+    control: Scan the filings again
+    scene: >-
+      A line of light scans a rack of stone filings. Facts lift out of each slab and link together
+      on a timeline above.
 
-  - type: github-repo
-    size: 2x1
-    repo: MaxMil45/Chess_Project
+  - id: stonesoup
+    title: StoneSoup WebGPU
+    summary: A live 3D monitor that shows when a Stone Soup tracker stops being honest about its uncertainty.
+    tech: [Python, TypeScript, WebGPU, WebSocket]
+    status: Live
+    url: https://maxmil45.github.io/StoneSoup/
+    link: Open the viewer
+    control: Cut the detections
+    scene: >-
+      A radar floor with moving tracks, each inside a glowing uncertainty volume that swells between
+      detections and tightens as the radar sweep passes.
 
-  - type: link
-    size: 2x1
-    title: LeetCode solutions
-    description: Python solutions and practice notes.
-    url: https://github.com/MaxMil45/LeetCode-Python
+  - id: gamesboard
+    title: GamesBoard
+    summary: 3D tabletop games for the TV, with everyone's phone as a controller.
+    tech: [JavaScript, Three.js, Python]
+    status: Open source
+    url: https://github.com/MaxMil45/GamesBoard
+    link: Read the source
+    control: Deal a new game
+    scene: >-
+      A marble table assembles a board, deals its own cards and sets out pieces. Phones around it
+      send guesses to the table and the cards turn over, mirrored on a large screen behind.
+
+  - id: ley
+    title: Project Ley
+    summary: A game set in London where magic is physics, and a street you break can be rewound whole.
+    tech: [Unity, C#]
+    status: In development
+    control: Break it or rewind it
+    scene: >-
+      Stress lines spread across a marble London terrace until it collapses. Then time runs
+      backwards and every stone returns to its place.
+
+  - id: smartdoorbell
+    title: SmartDoorBell
+    summary: A doorbell camera that keeps everything at home. My final-year project.
+    tech: [Python, Computer vision, Raspberry Pi]
+    status: In development
+    control: Send a visitor
+    scene: >-
+      A camera beside a marble doorway, its field of view drawn in light. As a figure arrives, a
+      detection box locks onto it, and a screen shows the camera's own view.
+
+# Shown under the project index.
+tiles:
+  - type: github-graph
+    size: 4x1
+    user: MaxMil45
 
   - type: note
     size: 2x1
     text: Top University of Portsmouth team at UKIEPC.
 
-  - type: github-graph
-    size: 4x1
-    user: MaxMil45
+  - type: link
+    title: LeetCode solutions
+    description: Python solutions and practice notes.
+    url: https://github.com/MaxMil45/LeetCode-Python
+
+  - type: link
+    title: GitHub
+    description: Everything else I'm working on.
+    url: https://github.com/MaxMil45
 
   # More tile types:
+  # - type: github-repo
+  #   repo: owner/name
   # - type: lichess
   #   user: your-lichess-name
   # - type: social

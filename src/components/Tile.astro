@@ -3,26 +3,12 @@ import type { Tile } from '../lib/build';
 
 interface Props {
   tile: Tile;
-  index: number;
 }
 
-const { tile, index } = Astro.props;
+const { tile } = Astro.props;
 const Tag = tile.kind === 'note' ? 'div' : 'a';
 const href = tile.kind === 'note' ? undefined : tile.url;
-const isExternal = Boolean(href && !href.startsWith('mailto:'));
-const external = isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {};
-const ariaLabel =
-  !isExternal
-    ? undefined
-    : tile.kind === 'link'
-      ? `${tile.title} (opens in a new tab)`
-      : tile.kind === 'repo'
-        ? `${tile.data.name} repository on GitHub (opens in a new tab)`
-        : tile.kind === 'graph'
-          ? `${tile.user} GitHub contributions (opens in a new tab)`
-          : tile.kind === 'lichess'
-            ? `${tile.data.username} on Lichess (opens in a new tab)`
-            : undefined;
+const external = href && !href.startsWith('mailto:') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
 const ago = (iso: string) => {
   const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -46,87 +32,42 @@ if (tile.kind === 'graph' && tile.data) {
 }
 ---
 
-<Tag class:list={['tile', `s-${tile.size}`, `k-${tile.kind}`]} style={`--i:${index}`} href={href} aria-label={ariaLabel} {...external}>
-  {
-    tile.kind === 'link' && (
-      <>
-        <div class="tile-top">
-          <span class="icon">
-            {tile.icon ? <img src={tile.icon} alt="" width="28" height="28" /> : <span class="mono">{tile.title[0]}</span>}
-          </span>
-          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-        </div>
-        <div class="tile-body">
-          {tile.label && <span class="eyebrow">{tile.label}</span>}
-          <h2 class="tile-title">{tile.title}</h2>
-          {tile.description && <p class="tile-desc">{tile.description}</p>}
-        </div>
-      </>
-    )
-  }
-  {
-    tile.kind === 'repo' && (
-      <>
-        <div class="tile-top">
-          <span class="eyebrow">Repository</span>
-          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-        </div>
-        <div class="tile-body">
-          <h2 class="tile-title">{tile.data.name}</h2>
-          {tile.data.description && <p class="tile-desc">{tile.data.description}</p>}
-          <p class="meta">
-            <span>★ {tile.data.stars}</span>
-            {tile.data.language && <span><i class="dot" />{tile.data.language}</span>}
-            <span>Updated {ago(tile.data.pushedAt)}</span>
-          </p>
-        </div>
-      </>
-    )
-  }
-  {
-    tile.kind === 'graph' && (
-      <>
-        <div class="tile-top">
-          <span class="eyebrow">@{tile.user} on GitHub</span>
-          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-        </div>
-        <div class="tile-body">
-          {tile.data && graph ? (
-            <>
-              <h2 class="tile-title">
-                <span class="num">{tile.data.total.toLocaleString('en-GB')}</span> contributions in the last year
-              </h2>
-              <div class="graph-wrap"><svg class="graph" viewBox={`0 0 ${graph.width} 88`} role="img" aria-label={`${tile.data.total} contributions in the last year`}>
-                {graph.cells.map((c) => <rect x={c.x * 13} y={c.y * 13} width="10" height="10" rx="2.5" class={`l${c.level}`} />)}
-              </svg></div>
-            </>
-          ) : (
-            <>
-              <h2 class="tile-title">Contribution calendar</h2>
-              <p class="tile-desc">Set a GitHub token for this build to show your activity here.</p>
-            </>
-          )}
-        </div>
-      </>
-    )
-  }
-  {
-    tile.kind === 'lichess' && (
-      <>
-        <div class="tile-top">
-          <span class="eyebrow">Lichess · @{tile.data.username}</span>
-          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-        </div>
-        <dl class="ratings">
-          {tile.data.ratings.map((r) => (
-            <div>
-              <dt>{r.name}</dt>
-              <dd class="num">{r.rating}</dd>
-            </div>
-          ))}
-        </dl>
-      </>
-    )
-  }
+<Tag class:list={['tile', `s-${tile.size}`, `k-${tile.kind}`]} href={href} {...external}>
+  {tile.kind === 'link' && (
+    <>
+      <h3>{tile.title}</h3>
+      {(tile.description || tile.label) && <p>{tile.description ?? tile.label}</p>}
+    </>
+  )}
+  {tile.kind === 'repo' && (
+    <>
+      <h3>{tile.data.name}</h3>
+      {tile.data.description && <p>{tile.data.description}</p>}
+      <p class="mono">{[tile.data.language, `Updated ${ago(tile.data.pushedAt)}`].filter(Boolean).join(' / ')}</p>
+    </>
+  )}
+  {tile.kind === 'graph' && (tile.data && graph ? (
+    <>
+      <h3>{tile.data.total.toLocaleString('en-GB')} GitHub contributions in the last year</h3>
+      <svg class="graph" viewBox={`0 0 ${graph.width} 88`} aria-hidden="true">
+        {graph.cells.map((c) => <rect x={c.x * 13} y={c.y * 13} width="10" height="10" class={`l${c.level}`} />)}
+      </svg>
+      <p class="mono">@{tile.user}</p>
+    </>
+  ) : (
+    <>
+      <h3>GitHub activity</h3>
+      <p>See what I've been working on at github.com/{tile.user}.</p>
+    </>
+  ))}
+  {tile.kind === 'lichess' && (
+    <>
+      <h3>@{tile.data.username} on Lichess</h3>
+      <dl>
+        {tile.data.ratings.map((r) => <div><dt class="mono">{r.name}</dt><dd>{r.rating}</dd></div>)}
+      </dl>
+    </>
+  )}
   {tile.kind === 'note' && <p class="note">{tile.text}</p>}
+  {tile.kind !== 'note' && external.target && <span class="sr-only">(opens in a new tab)</span>}
 </Tag>
