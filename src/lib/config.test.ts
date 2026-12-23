@@ -85,7 +85,7 @@ test('every project in tessera.yml has an exhibit, and private ones have no link
   const { projects } = loadConfig();
   assert.deepEqual(
     projects.map((p) => p.id),
-    ['knightforge', 'contextflow', 'ownership', 'stonesoup', 'gamesboard', 'ley', 'smartdoorbell'],
+    ['knightforge', 'contextflow', 'ownership', 'stonesoup', 'gamesboard', 'whydunit', 'smartdoorbell'],
   );
   for (const p of projects) {
     if (p.status === 'In development') assert.equal(p.url, undefined);

@@ -1,6 +1,6 @@
 // Packs cut.py's raw output into meshopt-compressed .glb files, plus textures.
 // Usage: node pack.mjs <source dir> <raw dir> <scene asset dir>
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder, weld } from '@gltf-transform/functions';
@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 
-for (const file of ['bust', 'knight', 'visitor', 'terrace']) {
+for (const file of ['bust', 'knight', 'visitor']) {
   if (!existsSync(`${raw}/${file}.json`)) continue;
   const parts = JSON.parse(readFileSync(`${raw}/${file}.json`, 'utf8'));
   const bin = readFileSync(`${raw}/${file}.bin`);
@@ -31,7 +31,6 @@ for (const file of ['bust', 'knight', 'visitor', 'terrace']) {
       const a = f32(p.a);
       prim.setAttribute('_AO', acc('SCALAR', Uint8Array.from(a, (v) => (Number.isFinite(v) ? Math.min(255, Math.max(0, v * 255)) : 255))).setNormalized(true));
     }
-    if (p.attrs.chunk) prim.setAttribute('_CHUNK', acc('SCALAR', Uint8Array.from(f32(p.attrs.chunk))));
     if (p.f) prim.setIndices(acc('SCALAR', new Uint32Array(ab, p.f[0], p.f[1]).slice()));
     const mesh = doc.createMesh(p.name).addPrimitive(prim);
     scene.addChild(doc.createNode(`${p.name}__${p.material}`).setMesh(mesh).setExtras(p.extra));
@@ -44,10 +43,6 @@ for (const file of ['bust', 'knight', 'visitor', 'terrace']) {
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
   await io.write(`${out}/${file}.glb`, doc);
   console.log(file, (statSync(`${out}/${file}.glb`).size / 1024).toFixed(0), 'KB');
-}
-if (existsSync(`${raw}/collapse.bin`)) {
-  copyFileSync(`${raw}/collapse.bin`, `${out}/collapse.bin`);
-  copyFileSync(`${raw}/collapse.json`, `${out}/collapse.json`);
 }
 
 // Textures: greyscale colour for the sculptures, their normal maps, and one tiling stone.

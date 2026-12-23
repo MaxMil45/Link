@@ -1,4 +1,4 @@
-"""Cuts the sculptures and the terrace into the pieces the scene animates.
+"""Cuts the sculptures into the pieces the scene animates.
 
 Usage: python cut.py <source dir> <raw output dir>
 
@@ -14,13 +14,12 @@ from pathlib import Path
 import fast_simplification
 import numpy as np
 import trimesh
-from manifold3d import Manifold, Mesh, OpType
+from manifold3d import Manifold, Mesh
 from scipy import ndimage
 from skimage import measure
 
 SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
-rng = np.random.default_rng(7)
 files = {}
 
 
@@ -264,123 +263,7 @@ def visitor():
     lo_m.export(OUT / 'visitor.ply'); print('visitor', len(lo_m.faces))
 
 
-# ---------- Project Ley's terrace
-
-def terrace():
-    W, D, T = 5.4, 6.0, .42
-    GF, FF, SF, EAVE = 3.6, 3.3, 2.7, 9.9
-    n = 3; L = W * n; x0 = -L / 2
-    stone, glass, metal = [], [], []
-    front = box([x0, 0, -T], [x0 + L, EAVE, 0])
-    holes, proud = [], []
-    grooves = [box([x0 - 1, y, -.045], [x0 + L + 1, y + .045, 1]) for y in np.arange(.45, GF - .3, .45)]
-    for h in range(n):
-        hx = x0 + h * W
-        for lvl, (y, hh, ww) in enumerate(((.95, 1.95, 1.15), (GF + .55, 2.25, 1.1), (GF + FF + .5, 1.55, 1.05))):
-            for c in range(3):
-                cx = hx + W * (c + .5) / 3 + (0 if c == 1 else (.08 if c == 0 else -.08))
-                door = lvl == 0 and c == 0
-                if door:
-                    holes.append(box([cx - .62, .3, -1], [cx + .62, 2.55, 1]))
-                    arch = Manifold.cylinder(2, .62, .62, 28).translate([cx, 2.55, -1]); holes.append(arch)
-                    metal.append(box([cx - .62, .3, -.34], [cx + .62, 2.45, -.24]))
-                    for py in (.55, 1.5):
-                        for px in (-.42, .06): metal.append(box([cx + px, py, -.26], [cx + px + .36, py + .75, -.2]))
-                    glass.append(Manifold.cylinder(.05, .6, .6, 28).translate([cx, 2.55, -.3]) ^ box([cx - 1, 2.52, -1], [cx + 1, 4, 1]))
-                    for s in (-1, 1):
-                        proud.append(box([cx + s * .85 - .13, .3, 0], [cx + s * .85 + .13, 3.2, .16]))
-                    proud.append(box([cx - 1.12, 3.2, 0], [cx + 1.12, 3.42, .3]))
-                    for st in range(3): proud.append(box([cx - .95, 0, 0], [cx + .95, .3 - st * .1, .35 + st * .3]))
-                    continue
-                holes.append(box([cx - ww / 2, y, -1], [cx + ww / 2, y + hh, 1]))
-                glass.append(box([cx - ww / 2, y, -.31], [cx + ww / 2, y + hh, -.27]))
-                fr = box([cx - ww / 2, y, -.33], [cx + ww / 2, y + hh, -.22])
-                for a in range(2):
-                    for b in range(2 if lvl == 2 else 3):
-                        nb = 2 if lvl == 2 else 3
-                        gx0, gy0 = cx - ww / 2 + .06 + a * (ww - .06) / 2, y + .06 + b * (hh - .06) / nb
-                        fr = fr - box([gx0, gy0, -1], [gx0 + (ww - .06) / 2 - .06, gy0 + (hh - .06) / nb - .06, 1])
-                metal.append(fr)
-                proud.append(box([cx - ww / 2 - .12, y - .14, -.1], [cx + ww / 2 + .12, y, .14]))
-                if lvl == 1:
-                    proud.append(box([cx - ww / 2 - .18, y + hh + .16, 0], [cx + ww / 2 + .18, y + hh + .32, .2]))
-    for y, d, h in ((GF - .1, .16, .22), (EAVE - .75, .1, .14), (EAVE - .5, .3, .2), (EAVE - .3, .42, .14)):
-        proud.append(box([x0 - .05, y, -.1], [x0 + L + .05, y + h, d]))
-    for k in range(int(L / .42)): proud.append(box([x0 + .1 + k * .42, EAVE - .62, 0], [x0 + .3 + k * .42, EAVE - .5, .24]))
-    for g in grooves: front = front - g
-    for h in holes: front = front - h
-    stone.append(front)
-    stone += proud
-    stone.append(box([x0, 0, -D], [x0 + L, EAVE - .4, -D + .35]))
-    for k in range(n + 1):
-        px = x0 + k * W; a, b = (px, px + .35) if k == 0 else ((px - .35, px) if k == n else (px - .18, px + .18))
-        stone.append(box([a, 0, -D], [b, EAVE, -T]))
-        stone.append(box([a - .05, EAVE - .3, -D / 2 - 1.1], [b + .05, EAVE + 3.0, -D / 2 + 1.1]))
-        stone.append(box([a - .15, EAVE + 2.75, -D / 2 - 1.2], [b + .15, EAVE + 2.95, -D / 2 + 1.2]))
-        for q in range(4): metal.append(Manifold.cylinder(.55, .16, .12, 12).rotate([-90, 0, 0]).translate([(a + b) / 2, EAVE + 3.0, -D / 2 - .8 + q * .53]))
-    for y in (.0, GF - .12, GF + FF - .12): stone.append(box([x0, y, -D], [x0 + L, y + .25, -T]))
-    # pitched roof, as a wedge with its underside hollowed out
-    prof = lambda dz, dy: [(-D + .1 + dz, EAVE - .35), (-.15 - dz, EAVE - .35), (-D / 2, EAVE + 2.15 - dy)]
-    wedge = lambda dz, dy: Manifold.hull_points([[x, y, z] for x in (x0 + .02, x0 + L - .02) for z, y in prof(dz, dy)])
-    stone.append(wedge(0, 0) - wedge(.4, .32).scale([1.2, 1, 1]))
-    U = lambda parts: Manifold.batch_boolean(parts, OpType.Add).as_original()
-    S, G, M = U(stone), U(glass), U(metal)
-    gid, mid = G.original_id(), M.original_id()
-    house = (S - G - M) + M + (G - M)
-    # stress starts at the ground-floor pier between the first two houses
-    origin = np.array([x0 + W * .98, 1.6, 0.])
-    lo, hi = np.array([x0 - 1.5, -.5, -D - .5]), np.array([x0 + L + 1.5, EAVE + 4, 1.6])
-    N = 78
-    pts = rng.uniform(lo, hi, (4000, 3)); pts = pts[(pts[:, 2] > -1.2) | (rng.random(4000) < .3)]
-    d = np.linalg.norm((pts - origin) * [1, .9, .6], axis=1)
-    pts = pts[rng.random(len(pts)) < np.exp(-d / 6.5)]
-    pick = [pts[0]]
-    for p in pts[1:]:
-        gap = .75 + .11 * np.linalg.norm(p - origin)
-        if all(np.linalg.norm((p - q) * [1, 1.25, .8]) > gap for q in pick): pick.append(p)
-        if len(pick) >= N: break
-    seeds = np.array(pick); W8 = np.array([1, 1.25, .8])
-    chunks = []
-    for i, s in enumerate(seeds):
-        cell = box(lo, hi)
-        for j in np.argsort(np.linalg.norm(seeds - s, axis=1))[1:45]:
-            nrm = (s - seeds[j]) * W8 ** 2; l = np.linalg.norm(nrm)
-            cell = cell.trim_by_plane((nrm / l).tolist(), float(((s + seeds[j]) / 2) @ nrm / l))
-        cell = cell.as_original()
-        c = house ^ cell
-        if c.is_empty(): continue
-        comps = sorted(c.decompose(), key=lambda q: -q.volume())
-        groups = [[comps[0]]]
-        for q in comps[1:]: (groups.append([q]) if q.volume() > .12 else groups[0].append(q))
-        chunks += [(g, cell.original_id()) for g in groups]
-    scene = as_tm(house)
-    buf = {k: [[], [], [], []] for k in ('stone', 'break', 'glass', 'metal')}; lines, meta = [], []
-    for ci, (g, cellid) in enumerate(chunks):
-        allp = np.vstack([np.asarray(q.to_mesh().vert_properties)[:, :3] for q in g])
-        cen = (allp.min(0) + allp.max(0)) / 2; vol = sum(q.volume() for q in g)
-        hull = trimesh.convex.convex_hull(allp)
-        meta.append(dict(c=cen.round(4).tolist(), v=round(vol, 4), hull=(np.array(hull.vertices) - cen).round(3).ravel().tolist()))
-        for q in g:
-            vp, parts = runs(q); v = vp[:, :3]; tag = []
-            tris = []
-            for oid, t in parts.items():
-                kind = 'glass' if oid == gid else 'metal' if oid == mid else 'break' if oid == cellid else 'stone'
-                p, nn, _ = flat(v, t); b = buf[kind]; b[0].append(p); b[1].append(nn); b[2].append(np.full(len(p), ci)); tris.append(t); tag += [oid == cellid] * len(t)
-            T_ = np.vstack(tris); tag = np.array(tag); wm = trimesh.Trimesh(v, T_, process=False); wm.merge_vertices()
-            adj = wm.face_adjacency; mix = tag[adj[:, 0]] != tag[adj[:, 1]]
-            for (a, b_) in wm.face_adjacency_edges[mix]:
-                pa, pb = wm.vertices[a], wm.vertices[b_]
-                if max(pa[2], pb[2]) > -.12 or min(pa[1], pb[1]) > EAVE: lines += [(pa, ci), (pb, ci)]
-    for k, (P, Nn, C, _) in buf.items():
-        p, nn, c = np.vstack(P), np.vstack(Nn), np.concatenate(C)
-        a = np.full(len(p), .6) if k == 'break' else ao(p, nn, scene, 1.6, 48)
-        add('terrace', k, k, p, nn, np.arange(len(p)).reshape(-1, 3), None, None, a, dict(chunk=c.astype('f4')))
-    add('terrace', 'stress', 'stress', np.array([l[0] for l in lines]), None, None, None, dict(origin=origin.tolist()), None, dict(chunk=np.array([l[1] for l in lines], 'f4')))
-    (OUT / 'chunks.json').write_text(json.dumps(dict(origin=origin.tolist(), chunks=meta)))
-    print('terrace', len(chunks), 'chunks', {k: sum(map(len, b[0])) for k, b in buf.items()}, len(lines) // 2, 'stress segments')
-
-
-for fn in (bust, knight, visitor, terrace):
+for fn in (bust, knight, visitor):
     if len(sys.argv) < 4 or fn.__name__ in sys.argv[3:]: fn()
 
 for name, prims in files.items():

@@ -4,7 +4,7 @@
 
 The page is a static Astro site on GitHub Pages. All of its text lives in one YAML file.
 
-- **One continuous world** in Three.js, with real simulations: Stockfish's own search lines, live Kalman filters, a recorded rigid-body collapse and a camera feed rendered from inside the scene.
+- **One continuous world** in Three.js, with real simulations: Stockfish's own search lines, live Kalman filters, Whydunit's recorded experiments and a camera feed rendered from inside the scene.
 - **Real HTML on top.** Every name, sentence and link works with a keyboard, a screen reader or no JavaScript.
 - **Stills** stand in while the scene loads, without WebGL, and when reduced motion is on.
 - **Live tiles** below the scene: a GitHub contribution graph, repo stats and Lichess ratings, refreshed daily at build time.
@@ -108,7 +108,7 @@ Add `?quality=high`, `medium` or `low` to the address to force a quality tier. O
 
 ### Assets
 
-Models and recordings are in `src/assets/scene/`, made by the scripts in `tools/assets/` (`cut.py` slices the sculptures, `collapse.mjs` records the collapse, `pack.mjs` compresses). Sources and licences are in [`CREDITS.md`](./CREDITS.md).
+Models and recordings are in `src/assets/scene/`, made by the scripts in `tools/assets/` (`cut.py` slices the sculptures, `pack.mjs` compresses). Sources and licences are in [`CREDITS.md`](./CREDITS.md).
 
 After changing the scene, renew the stills and the social image:
 
