@@ -14,15 +14,16 @@ const N = NAMES.length;
 const COLS = 8;
 const ROWS = N / COLS;
 
-// ----- the search, with neighbouring steps that used the same packages told as one
-interface Step { on: Set<number>; seen: number; runs: number }
+// ----- the search. It ran both as a build server and as a normal computer; runs of one stage
+// that used the same packages are told as one step.
+interface Step { stage: string; on: Set<number>; seen: number; runs: number }
 const STEPS: Step[] = [];
 for (const s of recording.steps) {
-  const last = STEPS[STEPS.length - 1];
-  if (last && last.on.size === s.on.length && s.on.every((n) => last.on.has(n))) {
-    last.seen += s.seen;
-    last.runs += s.runs;
-  } else STEPS.push({ on: new Set(s.on), seen: s.seen, runs: s.runs });
+  const same = STEPS.find((p) => p.stage === s.stage && p.on.size === s.on.length && s.on.every((n) => p.on.has(n)));
+  if (same) {
+    same.seen += s.seen;
+    same.runs += s.runs;
+  } else STEPS.push({ stage: s.stage, on: new Set(s.on), seen: s.seen, runs: s.runs });
 }
 /** The one package that was enough on its own. */
 const CULPRIT = [...STEPS.find((s) => s.on.size === 1 && s.seen > 0)!.on][0]!;
