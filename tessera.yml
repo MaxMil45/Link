@@ -77,15 +77,17 @@ projects:
       A marble table assembles a board, deals its own cards and sets out pieces. Phones around it
       send guesses to the table and the cards turn over, mirrored on a large screen behind.
 
-  - id: ley
-    title: Project Ley
-    summary: A game set in London where magic is physics, and a street you break can be rewound whole.
-    tech: [Unity, C#]
-    status: In development
-    control: Break it or rewind it
+  - id: whydunit
+    title: Whydunit
+    summary: Finds which npm package made your install misbehave, and proves it by experiment.
+    tech: [Rust, Docker, strace, Node.js]
+    status: Open source
+    url: https://maxmil45.github.io/Whydunit/
+    link: Watch the demo
+    control: Run the search again
     scene: >-
-      Stress lines spread across a marble London terrace until it collapses. Then time runs
-      backwards and every stone returns to its place.
+      Forty marble crates stand in a sealed glass case, one for each package. Groups rise and
+      sink as experiments switch them on and off, until only the crate that sent the secret is left.
 
   - id: smartdoorbell
     title: SmartDoorBell

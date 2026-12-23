@@ -1,13 +1,10 @@
-/** Loads the sculptures, the terrace and its recorded collapse, and the textures. */
+/** Loads the sculptures and the textures. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import bustUrl from '../assets/scene/bust.glb?url';
 import knightUrl from '../assets/scene/knight.glb?url';
 import visitorUrl from '../assets/scene/visitor.glb?url';
-import terraceUrl from '../assets/scene/terrace.glb?url';
-import collapseUrl from '../assets/scene/collapse.bin?url';
-import collapseInfo from '../assets/scene/collapse.json';
 import bustColour from '../assets/scene/bust-colour.webp?url';
 import bustNormal from '../assets/scene/bust-normal.webp?url';
 import knightNormal from '../assets/scene/knight-normal.webp?url';
@@ -24,8 +21,6 @@ export interface Assets {
   bust: Piece[];
   knight: Piece[];
   visitor: Piece[];
-  terrace: Piece[];
-  collapse: { frames: number; fps: number; chunks: number; range: number; centres: number[][]; data: Int16Array };
   bustColour: THREE.Texture;
   bustNormal: THREE.Texture;
   knightNormal: THREE.Texture;
@@ -56,7 +51,7 @@ export async function loadAssets(onProgress: (done: number) => void): Promise<As
   let done = 0;
   const track = async <T>(p: Promise<T>) => {
     const r = await p;
-    onProgress(++done / 9);
+    onProgress(++done / 7);
     return r;
   };
   const model = async (url: string) => {
@@ -80,17 +75,12 @@ export async function loadAssets(onProgress: (done: number) => void): Promise<As
     t.anisotropy = 8;
     return t;
   };
-  const [bust, knight, visitor, terrace, data, bc, bn, kn, stone] = await Promise.all([
-    track(model(bustUrl)), track(model(knightUrl)), track(model(visitorUrl)), track(model(terraceUrl)),
-    track(fetch(collapseUrl).then((r) => {
-      if (!r.ok) throw new Error(`collapse data: ${r.status}`);
-      return r.arrayBuffer();
-    })),
+  const [bust, knight, visitor, bc, bn, kn, stone] = await Promise.all([
+    track(model(bustUrl)), track(model(knightUrl)), track(model(visitorUrl)),
     track(texture(bustColour)), track(texture(bustNormal)), track(texture(knightNormal)), track(texture(stoneUrl)),
   ]);
   return {
-    bust, knight, visitor, terrace,
-    collapse: { ...collapseInfo, data: new Int16Array(data) },
+    bust, knight, visitor,
     bustColour: bc, bustNormal: bn, knightNormal: kn, stone,
   };
 }

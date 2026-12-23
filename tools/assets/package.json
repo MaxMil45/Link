@@ -2,9 +2,8 @@
   "name": "portfolio-asset-tools",
   "private": true,
   "type": "module",
-  "description": "Rebuilds src/assets/scene. Only needed when the sculpture cuts or the terrace change.",
+  "description": "Rebuilds src/assets/scene. Only needed when the sculpture cuts change.",
   "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.19.0",
     "@gltf-transform/core": "^4.2.0",
     "@gltf-transform/extensions": "^4.2.0",
     "@gltf-transform/functions": "^4.2.0",

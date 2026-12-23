@@ -12,4 +12,6 @@ Third-party work used in the 3D scene. Everything else in it is modelled in code
 
 The chess lines in `src/assets/scene/stockfish-lines.json` are output from [Stockfish 19](https://stockfishchess.org) at depth 20. No Stockfish code is included.
 
+The experiments in `src/assets/scene/whydunit-recording.json` are the recording behind [Whydunit's demo](https://maxmil45.github.io/Whydunit/): real runs on 40 invented packages with fake secrets.
+
 Libraries: [three.js](https://threejs.org) (MIT), [postprocessing](https://github.com/pmndrs/postprocessing) (Zlib).
