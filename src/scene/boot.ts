@@ -17,6 +17,7 @@ const labels = [...document.querySelectorAll<HTMLAnchorElement>('[data-labels] a
 const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
 const now = document.querySelector<HTMLElement>('[data-now]');
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-action]')];
+const after = document.querySelector<HTMLElement>('#index');
 const COUNT = nodes.length;
 
 let stage: Stage | null = null;
@@ -97,7 +98,11 @@ function useStills() {
   stage?.stop();
   stage = null;
   root.classList.remove('flying');
+  // Sections are shorter with stills, so hold on to the one being read.
+  const reading = [...stops, ...(after ? [after] : [])].filter((s) => s.getBoundingClientRect().top <= innerHeight / 2).pop();
+  const top = reading?.getBoundingClientRect().top ?? 0;
   root.dataset.scene = 'still';
+  if (reading) scrollBy(0, reading.getBoundingClientRect().top - (reading === after ? top : Math.max(0, top)));
 }
 
 async function begin() {

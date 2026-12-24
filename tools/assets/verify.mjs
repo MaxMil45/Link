@@ -94,8 +94,10 @@ for (const [name, options] of [['reduced', { reducedMotion: 'reduce' }], ['nojs'
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 } });
   await context.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; });
   const page = await context.newPage();
-  await page.goto(url);
+  await page.goto(url + '#whydunit');
   await page.waitForFunction(() => document.documentElement.dataset.scene === 'still', null, { timeout: 20_000 }).then(() => check('no WebGL falls back to stills', true), () => check('no WebGL falls back to stills', false));
+  const top = await page.evaluate(() => Math.round(document.querySelector('#whydunit').getBoundingClientRect().top));
+  check('no WebGL: a link to a project still lands on it', Math.abs(top) < 2, `${top}px`);
   await context.close();
 }
 for (const [name, path, options] of [['builder', 'builder/', {}], ['404', '404.html', {}], ['phone', '', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
