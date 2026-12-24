@@ -75,6 +75,9 @@ const shown = (page) => page.evaluate(() => window.__stage.shown);
   const order = [];
   for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); order.push(await page.evaluate(() => document.activeElement.textContent.trim().slice(0, 30))); }
   console.log('     tab order', order.join(' > '));
+  await page.evaluate(() => document.querySelector('#index a').focus());
+  await page.keyboard.press('Shift+Tab');
+  check('the map shows while the keyboard is in it', await page.evaluate(() => { const e = document.activeElement; const r = e.getBoundingClientRect(); return !!e.closest('.map') && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
   check('no console messages', bad.length === 0, bad.join(' | '));
   await page.evaluate(() => window.__stage.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
   await page.waitForTimeout(300);
