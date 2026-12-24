@@ -78,7 +78,7 @@ Run the site and open `/builder`. Drop in any photo; the page re-themes itself l
 
 1. Push this repo to GitHub.
 2. Go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. Push to `main`. The workflow builds and deploys, then rebuilds every day at 06:00 UTC to refresh live tiles.
+3. Push to `main`. The workflow tests, type-checks, builds and deploys, then does the same every day at 06:00 UTC to refresh live tiles.
 
 For a custom domain, add it in **Settings → Pages**.
 

@@ -31,6 +31,9 @@ jobs:
         with:
           enablement: true
       - run: npm ci
+      # A failure here stops the deploy and leaves the last good site up.
+      - run: npm test
+      - run: npm run check
       - run: npm run build
         env:
           SITE_URL: ${{ steps.pages.outputs.origin }}
