@@ -69,7 +69,7 @@ projects:
     title: GamesBoard
     summary: 3D tabletop games for the TV, with everyone's phone as a controller.
     tech: [JavaScript, Three.js, Python]
-    status: Open source
+    status: Source available
     url: https://github.com/MaxMil45/GamesBoard
     link: Read the source
     control: Deal a new game
