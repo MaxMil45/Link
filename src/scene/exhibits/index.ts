@@ -8,4 +8,4 @@ import { stonesoup } from './stonesoup';
 import { whydunit } from './whydunit';
 
 /** Exhibits by the `id` used in tessera.yml, in the order they stand around the figure. */
-export const EXHIBITS: ExhibitDef[] = [knightforge, contextflow, ownership, stonesoup, gamesboard, whydunit, doorbell];
+export const EXHIBITS: ExhibitDef[] = [doorbell, knightforge, contextflow, ownership, stonesoup, gamesboard, whydunit];

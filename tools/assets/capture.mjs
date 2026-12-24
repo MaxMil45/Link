@@ -13,7 +13,7 @@ const out = fileURLToPath(new URL('../../src/assets/stills/', import.meta.url));
 mkdirSync(out, { recursive: true });
 
 /** Seconds after each stop wakes: the moment that best explains it. */
-const STOPS = [['arrival', 6], ['knightforge', 5.4], ['contextflow', 4.6], ['ownership', 7.4], ['stonesoup', 6], ['gamesboard', 13], ['whydunit', 9.2], ['smartdoorbell', 6.2], ['overview', 3]];
+const STOPS = [['arrival', 6], ['smartdoorbell', 6.2], ['knightforge', 5.4], ['contextflow', 4.6], ['ownership', 7.4], ['stonesoup', 6], ['gamesboard', 13], ['whydunit', 9.2], ['overview', 3]];
 const SHAPES = { wide: [1600, 900], tall: [720, 1280] };
 
 // Written together at the end: a dev server reloads the page when these files change.

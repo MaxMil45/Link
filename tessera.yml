@@ -15,11 +15,22 @@ theme:
   mode: dark # auto | dark | light
 
 # The seven exhibits, in the order they stand around the figure. Each `id` matches
-# an exhibit in src/scene/exhibits; the text here is what visitors read.
+# an exhibit in src/scene/exhibits; the text here is what visitors read. To reorder them, also
+# reorder EXHIBITS in src/scene/exhibits/index.ts and renew the stills (see README.md).
 projects:
+  - id: smartdoorbell
+    title: SmartDoorBell
+    summary: See who came to your door without sending any video to the cloud. My final-year project.
+    tech: [Python, Computer vision, Raspberry Pi]
+    status: Currently building
+    control: Send a visitor
+    scene: >-
+      A camera beside a marble doorway, its field of view drawn in light. As a figure arrives, a
+      detection box locks onto it, and a screen shows the camera's own view.
+
   - id: knightforge
     title: KnightForge
-    summary: Free chess training with Stockfish running entirely in your browser.
+    summary: See why a chess move was wrong, then practise until you get it right. Free, with no account.
     tech: [TypeScript, React, Stockfish WASM, Tauri]
     status: Live
     url: https://knight-ochre.vercel.app
@@ -31,7 +42,7 @@ projects:
 
   - id: contextflow
     title: ContextFlow
-    summary: Press one key and your whole Windows workspace comes back exactly where you left it.
+    summary: Switch between projects on Windows with one shortcut. Your apps and windows come back where you left them.
     tech: [Rust, Win32, Tauri, SQLite, React]
     status: Live
     url: https://contextflow-site.vercel.app
@@ -43,7 +54,7 @@ projects:
 
   - id: ownership
     title: Ownership Engine
-    summary: A Rust engine that turns US ownership filings into events you can trace back to the evidence.
+    summary: See what changed in who owns a US company, when it became public, and the filing that shows it.
     tech: [Rust, PostgreSQL, SEC EDGAR]
     status: Open source
     url: https://github.com/MaxMil45/Ownership
@@ -55,7 +66,7 @@ projects:
 
   - id: stonesoup
     title: StoneSoup WebGPU
-    summary: A live 3D monitor that shows when a Stone Soup tracker stops being honest about its uncertainty.
+    summary: Know when not to trust a tracking system. It warns you, live in 3D, when a tracker is sure of itself and wrong.
     tech: [Python, TypeScript, WebGPU, WebSocket]
     status: Live
     url: https://maxmil45.github.io/StoneSoup/
@@ -67,7 +78,7 @@ projects:
 
   - id: gamesboard
     title: GamesBoard
-    summary: 3D tabletop games for the TV, with everyone's phone as a controller.
+    summary: Game night on your TV. Nine games, with everyone's own phone as the controller and no app to install.
     tech: [JavaScript, Three.js, Python]
     status: Source available
     url: https://github.com/MaxMil45/GamesBoard
@@ -79,7 +90,7 @@ projects:
 
   - id: whydunit
     title: Whydunit
-    summary: Finds which npm package made your install misbehave, and proves it by experiment.
+    summary: When an npm install does something suspicious, find the package behind it, with proof by experiment.
     tech: [Rust, Docker, strace, Node.js]
     status: Open source
     url: https://maxmil45.github.io/Whydunit/
@@ -88,16 +99,6 @@ projects:
     scene: >-
       Forty marble crates stand in a sealed glass case, one for each package. Groups rise and
       sink as experiments switch them on and off, until only the crate that sent the secret is left.
-
-  - id: smartdoorbell
-    title: SmartDoorBell
-    summary: A doorbell camera that keeps everything at home. My final-year project.
-    tech: [Python, Computer vision, Raspberry Pi]
-    status: In development
-    control: Send a visitor
-    scene: >-
-      A camera beside a marble doorway, its field of view drawn in light. As a figure arrives, a
-      detection box locks onto it, and a screen shows the camera's own view.
 
 # Shown under the project index.
 tiles:
