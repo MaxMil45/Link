@@ -60,8 +60,8 @@ tiles:                         # below the project index
 
 | Type | Fields | Shows |
 |---|---|---|
-| `link` | `title`, `url`, `description?` | Favicon, title, description |
-| `social` | `network`, `url` | Favicon, network name, your handle |
+| `link` | `title`, `url`, `description?` | Title, description |
+| `social` | `network`, `url` | Network name, your handle |
 | `github-repo` | `repo` (`owner/name`) | Name, description, stars, language, last update |
 | `github-graph` | `user` | Contribution graph for the last year |
 | `lichess` | `user` | Bullet, blitz, rapid and classical ratings |
