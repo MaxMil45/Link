@@ -21,7 +21,7 @@ const ago = (iso: string) => {
 
 // Contribution graph: bucket each day into 5 levels by quartiles of active days.
 let graph: { cells: { x: number; y: number; level: number }[]; width: number } | null = null;
-if (tile.kind === 'graph' && tile.data) {
+if (tile.kind === 'graph' && tile.data && tile.data.weeks.length > 0) {
   const counts = tile.data.weeks.flat().filter((n) => n > 0).sort((a, b) => a - b);
   const q = (p: number) => counts[Math.floor((counts.length - 1) * p)] ?? 1;
   const cuts = [q(0.25), q(0.5), q(0.75)];
@@ -31,6 +31,10 @@ if (tile.kind === 'graph' && tile.data) {
     cells: tile.data.weeks.flatMap((w, x) => w.map((n, y) => ({ x, y, level: level(n) }))),
   };
 }
+const repoMeta =
+  tile.kind === 'repo'
+    ? [tile.data.language, ago(tile.data.pushedAt) && `Updated ${ago(tile.data.pushedAt)}`].filter(Boolean).join(' / ')
+    : '';
 ---
 
 <Tag class:list={['tile', `s-${tile.size}`, `k-${tile.kind}`]} href={href} {...external}>
@@ -44,7 +48,7 @@ if (tile.kind === 'graph' && tile.data) {
     <>
       <h3>{tile.data.name}</h3>
       {tile.data.description && <p>{tile.data.description}</p>}
-      <p class="mono">{[tile.data.language, ago(tile.data.pushedAt) && `Updated ${ago(tile.data.pushedAt)}`].filter(Boolean).join(' / ')}</p>
+      {repoMeta && <p class="mono">{repoMeta}</p>}
     </>
   )}
   {tile.kind === 'graph' && (tile.data && graph ? (
