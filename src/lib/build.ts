@@ -1,17 +1,17 @@
 /**
- * Turns tessera.yml into everything the page needs: avatar, theme and
+ * Turns tessera.yml into everything the page needs: theme and
  * tiles with their live data resolved.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { isActive, loadConfig, type Config, type TileConfig, type TileSize } from './config';
-import { fetchFavicon, fetchGraph, fetchLichess, fetchRepo, type GraphData, type LichessData, type RepoData } from './live';
+import { fetchGraph, fetchLichess, fetchRepo, type GraphData, type LichessData, type RepoData } from './live';
 import { DEFAULT_SEED, seedFromHex, seedFromPixels, type Seed } from './palette';
 
 /** Resolved tile data ready for rendering by `Tile.astro`. */
 export type Tile =
-  | { kind: 'link'; size: TileSize; url: string; title: string; description?: string; label?: string; icon: string | null }
+  | { kind: 'link'; size: TileSize; url: string; title: string; description?: string; label?: string }
   | { kind: 'repo'; size: TileSize; url: string; data: RepoData }
   | { kind: 'graph'; size: TileSize; url: string; user: string; data: GraphData | null }
   | { kind: 'lichess'; size: TileSize; url: string; data: LichessData }
@@ -20,41 +20,37 @@ export type Tile =
 /** Fully assembled page payload produced at build time. */
 export interface Page {
   config: Config;
-  avatar: string | null;
   seed: Seed;
   tiles: Tile[];
 }
 
-/** Load `tessera.yml`, derive theme seed & avatar, and resolve all active tiles. */
-export async function buildPage(): Promise<Page> {
-  const config = loadConfig();
-  const image = config.avatar ? await loadImage(config.avatar) : null;
+/** Load `tessera.yml`, derive theme seed, and resolve all active tiles. */
+export async function buildPage(configPath?: string): Promise<Page> {
+  const config = loadConfig(configPath);
 
   let seed = DEFAULT_SEED;
-  let avatar: string | null = null;
   if (config.theme.seed) {
     seed = seedFromHex(config.theme.seed, config.theme.seed2);
-  }
-  if (image) {
-    try {
-      if (!config.theme.seed) {
+  } else if (config.avatar) {
+    const image = await loadImage(config.avatar);
+    if (image) {
+      try {
         const { data } = await sharp(image).resize(64, 64, { fit: 'cover' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
         seed = seedFromPixels(data, 4);
+      } catch {
+        console.warn(`[tessera] could not decode avatar "${config.avatar}", using the default theme`);
       }
-      avatar = `data:image/webp;base64,${(await sharp(image).resize(320, 320, { fit: 'cover' }).webp({ quality: 82 }).toBuffer()).toString('base64')}`;
-    } catch {
-      console.warn(`[tessera] could not decode avatar "${config.avatar}", using the default theme`);
     }
   }
 
   const tiles = await Promise.all(config.tiles.filter((t) => isActive(t)).map(resolveTile));
-  return { config, avatar, seed, tiles };
+  return { config, seed, tiles };
 }
 
 async function loadImage(src: string): Promise<Buffer | null> {
   try {
     if (src.startsWith('github:')) {
-      const res = await fetch(`https://github.com/${src.slice(7)}.png?size=320`, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(`https://github.com/${encodeURIComponent(src.slice(7))}.png?size=320`, { signal: AbortSignal.timeout(8000) });
       return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
     }
     if (/^https?:\/\//.test(src)) {
@@ -71,15 +67,15 @@ async function loadImage(src: string): Promise<Buffer | null> {
 async function resolveTile(t: TileConfig): Promise<Tile> {
   switch (t.type) {
     case 'link':
-      return { kind: 'link', size: t.size, url: t.url, title: t.title, description: t.description, icon: await fetchFavicon(t.url) };
+      return { kind: 'link', size: t.size, url: t.url, title: t.title, description: t.description };
     case 'social':
-      return { kind: 'link', size: t.size, url: t.url, title: t.network, label: handle(t.url), icon: await fetchFavicon(t.url) };
+      return { kind: 'link', size: t.size, url: t.url, title: t.network, label: handle(t.url) };
     case 'github-repo': {
       const url = `https://github.com/${t.repo}`;
       const data = await fetchRepo(t.repo);
       return data
         ? { kind: 'repo', size: t.size, url, data }
-        : { kind: 'link', size: t.size, url, title: t.repo.split('/')[1]!, label: 'Repository', icon: await fetchFavicon(url) };
+        : { kind: 'link', size: t.size, url, title: t.repo.split('/')[1]!, label: 'Repository' };
     }
     case 'github-graph': {
       const url = `https://github.com/${t.user}`;
@@ -91,7 +87,7 @@ async function resolveTile(t: TileConfig): Promise<Tile> {
       const data = await fetchLichess(t.user);
       return data && data.ratings.length
         ? { kind: 'lichess', size: t.size, url, data }
-        : { kind: 'link', size: t.size, url, title: 'Lichess', label: `@${t.user}`, icon: await fetchFavicon(url) };
+        : { kind: 'link', size: t.size, url, title: 'Lichess', label: `@${t.user}` };
     }
     case 'note':
       return { kind: 'note', size: t.size, text: t.text };

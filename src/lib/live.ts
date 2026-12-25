@@ -4,11 +4,17 @@
  * because an API is down or you're offline.
  */
 
-const token = process.env.GITHUB_TOKEN;
-const ghHeaders: Record<string, string> = {
-  accept: 'application/vnd.github+json',
-  ...(token ? { authorization: `Bearer ${token}` } : {}),
-};
+function githubToken(): string | undefined {
+  return process.env.GITHUB_TOKEN;
+}
+
+function ghHeaders(): Record<string, string> {
+  const token = githubToken();
+  return {
+    accept: 'application/vnd.github+json',
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 async function getJson<T>(url: string, init: RequestInit = {}): Promise<T | null> {
   try {
@@ -34,10 +40,11 @@ export interface RepoData {
 }
 
 export async function fetchRepo(repo: string): Promise<RepoData | null> {
-  const r = await getJson<any>(`https://api.github.com/repos/${repo}`, { headers: ghHeaders });
+  const r = await getJson<any>(`https://api.github.com/repos/${repo}`, { headers: ghHeaders() });
   if (
     !r ||
     typeof r.name !== 'string' ||
+    !r.name.trim() ||
     typeof r.html_url !== 'string' ||
     typeof r.pushed_at !== 'string' ||
     !Number.isFinite(Date.parse(r.pushed_at))
@@ -62,18 +69,34 @@ export interface GraphData {
 
 /** The contribution graph needs GraphQL, which needs a token (Actions provides one). */
 export async function fetchGraph(user: string): Promise<GraphData | null> {
-  if (!token) return null;
+  if (!githubToken()) return null;
   const query = `query($u:String!){user(login:$u){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{contributionCount}}}}}}`;
   const r = await getJson<any>('https://api.github.com/graphql', {
     method: 'POST',
-    headers: { ...ghHeaders, 'content-type': 'application/json' },
+    headers: { ...ghHeaders(), 'content-type': 'application/json' },
     body: JSON.stringify({ query, variables: { u: user } }),
   });
   const cal = r?.data?.user?.contributionsCollection?.contributionCalendar;
-  if (!cal || typeof cal.totalContributions !== 'number' || !Number.isFinite(cal.totalContributions) || !Array.isArray(cal.weeks)) {
+  if (
+    !cal ||
+    typeof cal.totalContributions !== 'number' ||
+    !Number.isFinite(cal.totalContributions) ||
+    cal.totalContributions < 0 ||
+    !Array.isArray(cal.weeks) ||
+    cal.weeks.length === 0
+  ) {
     return null;
   }
-  if (!cal.weeks.every((w: any) => Array.isArray(w?.contributionDays) && w.contributionDays.every((d: any) => typeof d?.contributionCount === 'number'))) {
+  if (
+    !cal.weeks.every(
+      (w: any) =>
+        Array.isArray(w?.contributionDays) &&
+        w.contributionDays.length > 0 &&
+        w.contributionDays.every(
+          (d: any) => typeof d?.contributionCount === 'number' && Number.isFinite(d.contributionCount) && d.contributionCount >= 0,
+        ),
+    )
+  ) {
     return null;
   }
   return {
@@ -89,28 +112,9 @@ export interface LichessData {
 
 export async function fetchLichess(user: string): Promise<LichessData | null> {
   const r = await getJson<any>(`https://lichess.org/api/user/${encodeURIComponent(user)}`);
-  if (!r || typeof r.username !== 'string' || !r.perfs || typeof r.perfs !== 'object') return null;
+  if (!r || typeof r.username !== 'string' || !r.username.trim() || !r.perfs || typeof r.perfs !== 'object') return null;
   const ratings = ['bullet', 'blitz', 'rapid', 'classical']
     .filter((k) => r.perfs[k]?.games > 0 && typeof r.perfs[k]?.rating === 'number' && Number.isFinite(r.perfs[k].rating))
     .map((k) => ({ name: k[0]!.toUpperCase() + k.slice(1), rating: r.perfs[k].rating as number }));
   return { username: r.username, ratings };
-}
-
-/** Download a site's favicon at build time so visitors' browsers never call a third party. */
-export async function fetchFavicon(url: string): Promise<string | null> {
-  try {
-    const host = new URL(url).hostname;
-    if (!host) return null;
-    const res = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`, {
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const type = res.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
-    if (type && !type.startsWith('image/')) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length < 100) return null;
-    return `data:${type || 'image/png'};base64,${buf.toString('base64')}`;
-  } catch {
-    return null;
-  }
 }

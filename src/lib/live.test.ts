@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { fetchFavicon, fetchGraph, fetchLichess, fetchRepo } from './live';
+import { fetchGraph, fetchLichess, fetchRepo } from './live';
 
 const realFetch = globalThis.fetch;
+const realToken = process.env.GITHUB_TOKEN;
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  if (realToken === undefined) delete process.env.GITHUB_TOKEN;
+  else process.env.GITHUB_TOKEN = realToken;
 });
 
 function mockJson(body: unknown, status = 200) {
@@ -18,6 +21,9 @@ function mockJson(body: unknown, status = 200) {
 
 test('fetchRepo rejects malformed 200 payloads instead of breaking date formatting', async () => {
   mockJson({ name: 'demo', html_url: 'https://github.com/u/demo', pushed_at: 'not-a-date' });
+  assert.equal(await fetchRepo('u/demo'), null);
+
+  mockJson({ name: '   ', html_url: 'https://github.com/u/demo', pushed_at: '2026-01-01T00:00:00Z' });
   assert.equal(await fetchRepo('u/demo'), null);
 
   mockJson({ name: 'demo' });
@@ -47,6 +53,9 @@ test('fetchLichess rejects malformed payloads and skips non-numeric ratings', as
   mockJson({ perfs: { blitz: { games: 10, rating: 1500 } } });
   assert.equal(await fetchLichess('player'), null);
 
+  mockJson({ username: ' ', perfs: { blitz: { games: 10, rating: 1500 } } });
+  assert.equal(await fetchLichess('player'), null);
+
   mockJson({
     username: 'player',
     perfs: {
@@ -62,17 +71,43 @@ test('fetchLichess rejects malformed payloads and skips non-numeric ratings', as
 });
 
 test('fetchGraph returns null without a token', async () => {
+  delete process.env.GITHUB_TOKEN;
   globalThis.fetch = async () => {
     throw new Error('should not be called');
   };
   assert.equal(await fetchGraph('user'), null);
 });
 
-test('fetchFavicon rejects non-image responses', async () => {
-  globalThis.fetch = async () =>
-    new Response('<html>error page</html>'.repeat(20), {
-      status: 200,
-      headers: { 'content-type': 'text/html; charset=utf-8' },
-    });
-  assert.equal(await fetchFavicon('https://example.com'), null);
+test('fetchGraph rejects empty calendars and negative counts so the tile falls back', async () => {
+  process.env.GITHUB_TOKEN = 'test-token';
+
+  mockJson({
+    data: { user: { contributionsCollection: { contributionCalendar: { totalContributions: 0, weeks: [] } } } },
+  });
+  assert.equal(await fetchGraph('user'), null);
+
+  mockJson({
+    data: {
+      user: {
+        contributionsCollection: {
+          contributionCalendar: { totalContributions: 1, weeks: [{ contributionDays: [] }] },
+        },
+      },
+    },
+  });
+  assert.equal(await fetchGraph('user'), null);
+
+  mockJson({
+    data: {
+      user: {
+        contributionsCollection: {
+          contributionCalendar: {
+            totalContributions: 3,
+            weeks: [{ contributionDays: [{ contributionCount: 1 }, { contributionCount: 2 }] }],
+          },
+        },
+      },
+    },
+  });
+  assert.deepEqual(await fetchGraph('user'), { total: 3, weeks: [[1, 2]] });
 });

@@ -35,7 +35,7 @@ const node = (i: number) => {
 
 <Portfolio title={config.name} description={config.bio} seed={seed}>
   <Fragment slot="head">
-    {arrival.wide && <link rel="preload" as="image" href={arrival.wide.src} media="(min-aspect-ratio: 1/1)" fetchpriority="high" />}
+    {arrival.wide && <link rel="preload" as="image" href={arrival.wide.src} media="not all and (max-aspect-ratio: 1/1)" fetchpriority="high" />}
     {arrival.tall && <link rel="preload" as="image" href={arrival.tall.src} media="(max-aspect-ratio: 1/1)" fetchpriority="high" />}
   </Fragment>
 
