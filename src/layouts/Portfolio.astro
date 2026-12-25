@@ -9,15 +9,17 @@ interface Props {
   title: string;
   description?: string;
   seed: Seed;
+  type?: 'profile' | 'website';
+  noindex?: boolean;
 }
 
-const { title, description = '', seed } = Astro.props;
+const { title, description = '', seed, type, noindex } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="en" data-theme="dark">
   <head>
-    <Meta title={title} description={description} dark />
+    <Meta title={title} description={description} dark type={type} noindex={noindex} />
     <slot name="head" />
     <style is:inline set:html={themeCss(seed)}></style>
     <script is:inline>

@@ -5,12 +5,17 @@ interface Props {
   description?: string;
   /** The page has no light version. */
   dark?: boolean;
+  /** Open Graph type for the page. */
+  type?: 'profile' | 'website';
+  /** Ask search engines not to index this page (for error pages). */
+  noindex?: boolean;
 }
 
-const { title, description = '', dark = false } = Astro.props;
+const { title, description = '', dark = false, type = 'profile', noindex = false } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const favicon = `${base}/favicon.svg`;
 const ogImage = Astro.site ? new URL(`${base}/og.png`, Astro.site).toString() : undefined;
+const ogAlt = description ? `${title} — ${description}` : title;
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString() : undefined;
 ---
 
@@ -18,6 +23,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{title}</title>
 <meta name="description" content={description} />
+{noindex && <meta name="robots" content="noindex" />}
 {dark
   ? <meta name="theme-color" content="#03090b" />
   : (
@@ -29,7 +35,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString(
 {canonical && <link rel="canonical" href={canonical} />}
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-<meta property="og:type" content="profile" />
+<meta property="og:type" content={type} />
 {canonical && <meta property="og:url" content={canonical} />}
 {ogImage && (
   <>
@@ -37,10 +43,16 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString(
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogAlt} />
   </>
 )}
 <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
-{ogImage && <meta name="twitter:image" content={ogImage} />}
+{ogImage && (
+  <>
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogAlt} />
+  </>
+)}
 <link rel="icon" href={favicon} type="image/svg+xml" />

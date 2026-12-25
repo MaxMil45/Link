@@ -167,7 +167,7 @@ const node = (i: number) => {
           return (
             <li>
               {p.url
-                ? <a class="row" href={p.url} {...external}>{inner}<span class="sr-only">(opens in a new tab)</span></a>
+                ? <a class="row" href={p.url} {...external}>{inner}<span class="sr-only"> (opens in a new tab)</span></a>
                 : <div class="row">{inner}</div>}
             </li>
           );

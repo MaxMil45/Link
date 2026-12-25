@@ -8,7 +8,7 @@ const seed = config.theme.seed ? seedFromHex(config.theme.seed, config.theme.see
 const base = import.meta.env.BASE_URL;
 ---
 
-<Portfolio title={`Page not found · ${config.name}`} description="The page you requested could not be found." seed={seed}>
+<Portfolio title={`Page not found · ${config.name}`} description="The page you requested could not be found." seed={seed} type="website" noindex>
   <main id="main-content" class="lost">
     <div>
       <h1>Nothing stands here.</h1>
