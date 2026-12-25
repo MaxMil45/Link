@@ -6,7 +6,7 @@ const home = import.meta.env.BASE_URL;
 const start = seedToHex(DEFAULT_SEED);
 ---
 
-<Base title="Theme builder · Tessera" description="Drop in a photo and get a full, accessible theme built from its colours." seed={DEFAULT_SEED}>
+<Base title="Theme builder · Tessera" description="Drop in a photo and get a full, accessible theme built from its colours." seed={DEFAULT_SEED} type="website">
   <main id="main-content" class="page">
     <header class="hero" style="--i:0">
       <div class="hero-text">
@@ -26,7 +26,7 @@ const start = seedToHex(DEFAULT_SEED);
 
     <section class="grid">
       <label class="tile s-2x2 drop" style="--i:1" data-drop>
-        <input type="file" accept="image/*" hidden data-file />
+        <input type="file" accept="image/*" class="sr-only" data-file />
         <img alt="" data-preview hidden />
         <div class="drop-hint" data-hint>
           <span class="icon"><span class="mono">+</span></span>
@@ -79,6 +79,18 @@ const start = seedToHex(DEFAULT_SEED);
     justify-content: center;
     border: 1.5px dashed var(--border);
     transition: border-color 0.2s;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .drop:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
   }
   .drop:hover,
   .drop.over {

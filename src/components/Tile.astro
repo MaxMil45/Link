@@ -12,6 +12,7 @@ const external = href && !href.startsWith('mailto:') ? { target: '_blank', rel: 
 
 const ago = (iso: string) => {
   const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (!Number.isFinite(days)) return '';
   const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
   if (days < 30) return rtf.format(-days, 'day');
   if (days < 365) return rtf.format(-Math.round(days / 30), 'month');
@@ -26,7 +27,7 @@ if (tile.kind === 'graph' && tile.data) {
   const cuts = [q(0.25), q(0.5), q(0.75)];
   const level = (n: number) => (n === 0 ? 0 : 1 + cuts.filter((c) => n > c).length);
   graph = {
-    width: tile.data.weeks.length * 13 - 3,
+    width: Math.max(1, tile.data.weeks.length * 13 - 3),
     cells: tile.data.weeks.flatMap((w, x) => w.map((n, y) => ({ x, y, level: level(n) }))),
   };
 }
@@ -43,7 +44,7 @@ if (tile.kind === 'graph' && tile.data) {
     <>
       <h3>{tile.data.name}</h3>
       {tile.data.description && <p>{tile.data.description}</p>}
-      <p class="mono">{[tile.data.language, `Updated ${ago(tile.data.pushedAt)}`].filter(Boolean).join(' / ')}</p>
+      <p class="mono">{[tile.data.language, ago(tile.data.pushedAt) && `Updated ${ago(tile.data.pushedAt)}`].filter(Boolean).join(' / ')}</p>
     </>
   )}
   {tile.kind === 'graph' && (tile.data && graph ? (
@@ -69,5 +70,5 @@ if (tile.kind === 'graph' && tile.data) {
     </>
   )}
   {tile.kind === 'note' && <p class="note">{tile.text}</p>}
-  {tile.kind !== 'note' && external.target && <span class="sr-only">(opens in a new tab)</span>}
+  {tile.kind !== 'note' && external.target && <span class="sr-only"> (opens in a new tab)</span>}
 </Tag>

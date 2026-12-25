@@ -31,16 +31,21 @@ export async function buildPage(): Promise<Page> {
   const image = config.avatar ? await loadImage(config.avatar) : null;
 
   let seed = DEFAULT_SEED;
+  let avatar: string | null = null;
   if (config.theme.seed) {
     seed = seedFromHex(config.theme.seed, config.theme.seed2);
-  } else if (image) {
-    const { data } = await sharp(image).resize(64, 64, { fit: 'cover' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    seed = seedFromPixels(data, 3);
   }
-
-  const avatar = image
-    ? `data:image/webp;base64,${(await sharp(image).resize(320, 320, { fit: 'cover' }).webp({ quality: 82 }).toBuffer()).toString('base64')}`
-    : null;
+  if (image) {
+    try {
+      if (!config.theme.seed) {
+        const { data } = await sharp(image).resize(64, 64, { fit: 'cover' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        seed = seedFromPixels(data, 4);
+      }
+      avatar = `data:image/webp;base64,${(await sharp(image).resize(320, 320, { fit: 'cover' }).webp({ quality: 82 }).toBuffer()).toString('base64')}`;
+    } catch {
+      console.warn(`[tessera] could not decode avatar "${config.avatar}", using the default theme`);
+    }
+  }
 
   const tiles = await Promise.all(config.tiles.filter((t) => isActive(t)).map(resolveTile));
   return { config, avatar, seed, tiles };

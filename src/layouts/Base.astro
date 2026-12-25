@@ -11,16 +11,17 @@ interface Props {
   description?: string;
   seed: Seed;
   mode?: 'auto' | 'dark' | 'light';
+  type?: 'profile' | 'website';
 }
 
-const { title, description = '', seed, mode = 'auto' } = Astro.props;
+const { title, description = '', seed, mode = 'auto', type } = Astro.props;
 const css = themeCss(seed);
 ---
 
 <!doctype html>
 <html lang="en" data-mode={mode} data-theme={mode === 'light' ? 'light' : 'dark'}>
   <head>
-    <Meta title={title} description={description} />
+    <Meta title={title} description={description} type={type} />
     <style is:inline set:html={css}></style>
     <script is:inline>
       // Runs before first paint so the page never flashes the wrong theme.

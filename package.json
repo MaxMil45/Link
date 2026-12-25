@@ -9,7 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "tsx --test src/lib/config.test.ts src/lib/palette.test.ts"
+    "test": "tsx --test src/lib/config.test.ts src/lib/palette.test.ts src/lib/live.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
