@@ -58,6 +58,7 @@ contact:                       # the end of the page; leave out to hide it
   title: Get in touch
   text: One line above your address.
   email: you@example.com
+  linkedin: https://www.linkedin.com/in/your-name   # optional
 
 tiles:                         # below the project index
   - type: link

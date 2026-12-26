@@ -123,8 +123,9 @@ more:
 # The end of the page. Remove this part to hide it.
 contact:
   title: Get in touch
-  text: If you want to reach out about a project, a role or anything else, send me an email.
+  text: If you want to reach out about a project, a role or anything else, send me an email or message me on LinkedIn.
   email: mmurphy4562@gmail.com
+  linkedin: https://www.linkedin.com/in/maximilian-murphy-9ab04124a/
 
 # Shown under the project index.
 tiles:

@@ -752,7 +752,7 @@ a.tile:hover h3 {
   color: var(--soft);
 }
 
-.contact-email {
+.contact-link {
   display: inline-block;
   margin-top: 20px;
   color: var(--glow);
