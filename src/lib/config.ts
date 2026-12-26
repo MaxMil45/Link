@@ -79,6 +79,15 @@ const project = z
   })
   .refine((p) => !p.url || p.link, { path: ['link'], message: 'a project with a url needs a link label' });
 
+// Projects that are only listed in the index, with no exhibit in the scene.
+const listed = z.object({
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  tech: z.array(z.string().min(1)).min(1),
+  url: linkUrl,
+  link: z.string().min(1),
+});
+
 const schema = z.object({
   name: z.string().min(1),
   bio: z.string().default(''),
@@ -94,7 +103,10 @@ const schema = z.object({
     .array(project)
     .default([])
     .refine((list) => new Set(list.map((p) => p.id)).size === list.length, 'every project needs a different id'),
+  more: z.array(listed).default([]),
   tiles: z.array(tile).min(1),
+  /** The "get in touch" part at the end of the page. Leave it out to hide it. */
+  contact: z.object({ title: z.string().min(1), text: z.string().min(1), email: z.email() }).optional(),
 });
 
 /** Validated Tessera site configuration parsed from `tessera.yml`. */

@@ -47,6 +47,18 @@ projects:                      # one per exhibit, in the order they stand
     control: Search the next position   # text of the exhibit's button
     scene: What the exhibit shows, for people who cannot see it.
 
+more:                          # listed in the index only, with no exhibit
+  - title: Another project
+    summary: One plain sentence.
+    tech: [Python]
+    url: https://example.com
+    link: Read the source
+
+contact:                       # the end of the page; leave out to hide it
+  title: Get in touch
+  text: One line above your address.
+  email: you@example.com
+
 tiles:                         # below the project index
   - type: link
     size: 2x1                  # 1x1 (default) | 2x1 | 2x2 | 4x1

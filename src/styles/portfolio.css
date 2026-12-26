@@ -746,6 +746,21 @@ a.tile:hover h3 {
   gap: 24px;
 }
 
+.contact .lead {
+  max-width: 48ch;
+  margin-top: 20px;
+  color: var(--soft);
+}
+
+.contact-email {
+  display: inline-block;
+  margin-top: 20px;
+  color: var(--glow);
+  font-size: clamp(1.125rem, 2.2vw, 1.75rem);
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.2em;
+}
+
 .foot {
   display: flex;
   justify-content: space-between;

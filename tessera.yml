@@ -100,6 +100,32 @@ projects:
       Forty marble crates stand in a sealed glass case, one for each package. Groups rise and
       sink as experiments switch them on and off, until only the crate that sent the secret is left.
 
+# Listed under "All projects" only. These have no exhibit in the scene.
+more:
+  - title: PointSave
+    summary: Save any picture on a website as a real PNG. Point at it and press Alt+S. For Chrome and Edge.
+    tech: [JavaScript, Browser extension]
+    url: https://github.com/MaxMil45/PointSave
+    link: Get PointSave
+
+  - title: LastLook
+    summary: Catch what you did not mean to share, such as a photo's location or a hidden comment, before you push or send a file.
+    tech: [Rust, Git hooks]
+    url: https://github.com/MaxMil45/LastLook
+    link: Read the source
+
+  - title: UsageAI
+    summary: See how much of your Claude, ChatGPT and Gemini limits is left, and which jobs still fit. Runs on your own computer.
+    tech: [Python]
+    url: https://github.com/MaxMil45/UsageAI
+    link: Read the source
+
+# The end of the page. Remove this part to hide it.
+contact:
+  title: Get in touch
+  text: If you want to reach out about a project, a role or anything else, send me an email.
+  email: mmurphy4562@gmail.com
+
 # Shown under the project index.
 tiles:
   - type: github-graph
