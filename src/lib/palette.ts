@@ -1,8 +1,7 @@
 /**
  * Theme generation: photo → seed → design tokens.
  *
- * Pure functions with no Node or DOM APIs, so the same code runs at build time
- * (pixels from sharp) and in the browser builder (pixels from a canvas).
+ * Pure functions, run at build time on pixels from sharp.
  *
  * Works in OKLCH, where equal steps in lightness look equal to the eye. That
  * is what keeps generated themes even, whatever photo they came from.
@@ -86,18 +85,13 @@ export function seedFromPixels(pixels: ArrayLike<number>, channels: 3 | 4 = 3): 
   return { h, c, h2 };
 }
 
-/** Recreate a seed from the hex values the builder hands out. */
+/** Make a seed from the hex values in tessera.yml. */
 export function seedFromHex(seed: string, seed2?: string): Seed {
   const a = toOklch(seed);
   if (!a) return DEFAULT_SEED;
   const h = a.h ?? DEFAULT_SEED.h;
   const b = seed2 ? toOklch(seed2) : undefined;
   return { h, c: a.c ?? 0.1, h2: b?.h ?? norm(h + 45) };
-}
-
-/** The hex pair to paste into tessera.yml. */
-export function seedToHex(s: Seed): { seed: string; seed2: string } {
-  return { seed: hex(0.65, s.c, s.h), seed2: hex(0.7, Math.max(s.c, 0.08), s.h2) };
 }
 
 /** All colour tokens for one mode. Text tokens are adjusted until they pass WCAG AA. */

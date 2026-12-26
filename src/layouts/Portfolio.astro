@@ -19,7 +19,7 @@ const { title, description = '', seed, type, noindex } = Astro.props;
 <!doctype html>
 <html lang="en" data-theme="dark">
   <head>
-    <Meta title={title} description={description} dark type={type} noindex={noindex} />
+    <Meta title={title} description={description} type={type} noindex={noindex} />
     <slot name="head" />
     <style is:inline set:html={themeCss(seed)}></style>
     <script is:inline>
