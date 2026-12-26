@@ -5,7 +5,8 @@ import Tile from '../components/Tile.astro';
 import { buildPage } from '../lib/build';
 
 const { config, seed, tiles } = await buildPage();
-const { projects } = config;
+const { projects, more, contact } = config;
+const listed = [...projects, ...more.map((p) => ({ ...p, status: '' }))];
 const graph = config.tiles.find((t) => t.type === 'github-graph');
 const github = graph ? `https://github.com/${graph.user}` : undefined;
 const [first = config.name, ...rest] = config.name.split(' ');
@@ -42,6 +43,7 @@ const node = (i: number) => {
     <a class="bar-name" href="#top">{config.name}</a>
     <nav aria-label="Page">
       <a href="#index">Index</a>
+      {contact && <a href="#contact">Contact</a>}
       {github && <a href={github} {...external}>GitHub<span class="sr-only"> (opens in a new tab)</span></a>}
     </nav>
   </header>
@@ -152,9 +154,9 @@ const node = (i: number) => {
     </nav>
 
     <section class="after" id="index" aria-labelledby="index-title">
-      <h2 id="index-title">All seven projects</h2>
+      <h2 id="index-title">All projects</h2>
       <ol class="rows">
-        {projects.map((p) => {
+        {listed.map((p) => {
           const inner = (
             <>
               <h3>{p.title}</h3>
@@ -176,6 +178,13 @@ const node = (i: number) => {
       <div class="grid">
         {tiles.map((tile) => <Tile tile={tile} />)}
       </div>
+      {contact && (
+        <section class="contact" id="contact" aria-labelledby="contact-title">
+          <h2 class="second" id="contact-title">{contact.title}</h2>
+          <p class="lead">{contact.text}</p>
+          <p><a class="contact-email" href={`mailto:${contact.email}`}>{contact.email}</a></p>
+        </section>
+      )}
     </section>
   </main>
 
