@@ -103,7 +103,7 @@ for (const [name, options] of [['reduced', { reducedMotion: 'reduce' }], ['nojs'
   check('no WebGL: a link to a project still lands on it', Math.abs(top) < 2, `${top}px`);
   await context.close();
 }
-for (const [name, path, options] of [['builder', 'builder/', {}], ['404', '404.html', {}], ['phone', '', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
+for (const [name, path, options] of [['404', '404.html', {}], ['phone', '', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
   const { page, bad, context } = await open(options, path);
   if (name === 'phone') await ready(page);
   await page.waitForTimeout(900);

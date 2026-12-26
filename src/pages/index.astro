@@ -6,7 +6,6 @@ import { buildPage } from '../lib/build';
 
 const { config, seed, tiles } = await buildPage();
 const { projects } = config;
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const graph = config.tiles.find((t) => t.type === 'github-graph');
 const github = graph ? `https://github.com/${graph.user}` : undefined;
 const [first = config.name, ...rest] = config.name.split(' ');
@@ -186,7 +185,7 @@ const node = (i: number) => {
       Poly Haven (CC0), Athena from <a href="https://threedscans.com/museo-archeologico-nazionale/athena/">Three D Scans</a>.
       Stone textures: <a href="https://ambientcg.com">ambientCG</a> (CC0). Everything else is modelled in code.
     </p>
-    <p><a href="https://github.com/MaxMil45/Link">Source of this page</a> <a href={`${base}/builder`}>Theme builder</a></p>
+    <p><a href="https://github.com/MaxMil45/Link">Source of this page</a></p>
   </footer>
 </Portfolio>
 

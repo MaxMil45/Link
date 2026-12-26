@@ -8,7 +8,6 @@ The page is a static Astro site on GitHub Pages. All of its text lives in one YA
 - **Real HTML on top.** Every name, sentence and link works with a keyboard, a screen reader or no JavaScript.
 - **Stills** stand in while the scene loads, without WebGL, and when reduced motion is on.
 - **Live tiles** below the scene: a GitHub contribution graph, repo stats and Lichess ratings, refreshed daily at build time.
-- **Theme builder** at `/builder`, which makes a colour theme from any photo.
 
 ## Quick start
 
@@ -70,10 +69,6 @@ tiles:                         # below the project index
 Every tile also accepts `size`, and `from` / `until` dates to schedule it.
 Link and social URLs must use `http`, `https` or `mailto`. If both schedule dates are set, `from` must be on or before `until`.
 
-## Theme builder
-
-Run the site and open `/builder`. Drop in any photo; the page re-themes itself live and gives you a `seed` to paste into `tessera.yml`. It runs entirely in the browser, so nothing is uploaded.
-
 ## Deploy to GitHub Pages
 
 1. Push this repo to GitHub.
@@ -82,15 +77,9 @@ Run the site and open `/builder`. Drop in any photo; the page re-themes itself l
 
 For a custom domain, add it in **Settings → Pages**.
 
-## How the theme builder works
+## Colours
 
-1. The photo is shrunk to 64×64 and each pixel is converted to OKLCH.
-2. Near-black, near-white and grey pixels are ignored; the rest are binned by hue and weighted by how vivid they are.
-3. The strongest hue becomes the accent, and the strongest hue at least 50° away becomes the second accent.
-4. Backgrounds, surfaces and text are built at fixed lightness steps from those hues.
-5. Muted text and accents are nudged lighter or darker until they reach 4.5:1 contrast against every surface.
-
-The code is in [`src/lib/palette.ts`](./src/lib/palette.ts). It has no Node or browser dependencies, so the build and the theme builder share it.
+`theme.seed` in `tessera.yml` sets the page's colours. Without one, they are picked from the avatar picture when the site is built. Text and accent colours are then adjusted until they reach 4.5:1 contrast. The code is in [`src/lib/palette.ts`](./src/lib/palette.ts).
 
 ## The scene
 
@@ -131,11 +120,9 @@ src/lib/build.ts         assembles the page data
 src/scene/               the 3D scene
 src/assets/              models, textures and stills
 src/pages/index.astro    the page
-src/pages/builder.astro  theme builder
 src/pages/og.png.ts      social preview: the scene with the name over it
 src/pages/404.astro      custom 404 page
 src/styles/portfolio.css the page and the 404
-src/styles/global.css    the theme builder
 tools/assets/            asset and screenshot scripts, not part of the build
 ```
 
