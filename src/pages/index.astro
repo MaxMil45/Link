@@ -182,7 +182,10 @@ const node = (i: number) => {
         <section class="contact" id="contact" aria-labelledby="contact-title">
           <h2 class="second" id="contact-title">{contact.title}</h2>
           <p class="lead">{contact.text}</p>
-          <p><a class="contact-email" href={`mailto:${contact.email}`}>{contact.email}</a></p>
+          <p><a class="contact-link" href={`mailto:${contact.email}`}>{contact.email}</a></p>
+          {contact.linkedin && (
+            <p><a class="contact-link" href={contact.linkedin} {...external}>LinkedIn<span class="sr-only"> (opens in a new tab)</span></a></p>
+          )}
         </section>
       )}
     </section>

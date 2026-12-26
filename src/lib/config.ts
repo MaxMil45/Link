@@ -106,7 +106,9 @@ const schema = z.object({
   more: z.array(listed).default([]),
   tiles: z.array(tile).min(1),
   /** The "get in touch" part at the end of the page. Leave it out to hide it. */
-  contact: z.object({ title: z.string().min(1), text: z.string().min(1), email: z.email() }).optional(),
+  contact: z
+    .object({ title: z.string().min(1), text: z.string().min(1), email: z.email(), linkedin: linkUrl.optional() })
+    .optional(),
 });
 
 /** Validated Tessera site configuration parsed from `tessera.yml`. */
