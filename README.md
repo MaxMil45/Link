@@ -1,17 +1,27 @@
 # Link
 
-**A portfolio built as one real-time 3D scene.** A marble figure, cut open to show the hardware inside, drives seven exhibits on a dark sea. Each exhibit is a project. Scrolling flies the camera between them.
+My portfolio, built as one real-time 3D scene. Scroll, and the camera flies past seven of my projects, each with its own exhibit.
 
-The page is a static Astro site on GitHub Pages. All of its text lives in one YAML file.
+**[Open the page](https://maxmil45.github.io/Link/)**
+
+[![The start of the page: my name beside a marble head, cut open to show circuit boards inside, standing on a dark sea](docs/page.jpg)](https://maxmil45.github.io/Link/)
+
+You can also use the code for your own page. All of the text lives in one file.
 
 - **One continuous world** in Three.js, with real simulations: Stockfish's own search lines, live Kalman filters, Whydunit's recorded experiments and a camera feed rendered from inside the scene.
 - **Real HTML on top.** Every name, sentence and link works with a keyboard, a screen reader or no JavaScript.
 - **Stills** stand in while the scene loads, without WebGL, and when reduced motion is on.
 - **Live tiles** below the scene: a GitHub contribution graph, repo stats and Lichess ratings, refreshed daily at build time.
 
+The page is a static [Astro](https://astro.build) site on GitHub Pages.
+
 ## Quick start
 
+You need [Node.js](https://nodejs.org) 24, the version the checks use.
+
 ```bash
+git clone https://github.com/MaxMil45/Link.git
+cd Link
 npm install
 npm run dev        # http://localhost:4321
 npm test           # Run config and palette tests
