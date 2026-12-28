@@ -80,7 +80,7 @@ def ao(p, n, scene, reach, rays=96):
     out = np.zeros(len(p))
     for k in range(rays):
         w = d[k, 0] * b1 + d[k, 1] * b2 + d[k, 2] * n
-        hit, dist = np.zeros(len(p), bool), np.full(len(p), np.inf)
+        dist = np.full(len(p), np.inf)
         loc, ri, _ = scene.ray.intersects_location(p + n * reach * .004, w, multiple_hits=False)
         dist[ri] = np.linalg.norm(loc - p[ri], axis=1)
         out += np.clip(dist / reach, 0, 1)
@@ -175,7 +175,7 @@ def bust():
             add('bust', nm, 'cut', p, nn, ff, None, dict(offset=off), ao(p + off, nn, scene, .22))
     for k in range(len(names)):
         for metal in (False, True):
-            P, N, A = [], [], []
+            P, N = [], []
             for kk, mm, b in boards:
                 if kk != k or mm != metal: continue
                 t = as_tm(b); p, nn, _ = flat(np.array(t.vertices), np.array(t.faces)); P.append(p); N.append(nn)
@@ -200,7 +200,7 @@ def knight():
     key = np.unique(v.round(6), axis=0, return_inverse=True)[1].ravel()
     kf = key[f]; ed = np.vstack([kf[:, [0, 1]], kf[:, [1, 2]], kf[:, [2, 0]]]); raw = np.vstack([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
     have = {tuple(e) for e in ed}
-    nxt = {a: (b, ra) for (a, b), (ra, rb) in zip(ed, raw) if (b, a) not in have}
+    nxt = {a: (b, ra) for (a, b), (ra, _) in zip(ed, raw) if (b, a) not in have}
     fill = []
     while nxt:
         s = next(iter(nxt)); loop = []; c = s
