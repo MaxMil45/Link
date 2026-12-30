@@ -537,4 +537,12 @@ export class Stage {
     this.figure.update(1);
     this.draw();
   }
+
+  dispose() {
+    this.stop();
+    this.onDraw = undefined;
+    this.composer?.dispose();
+    this.world?.dispose();
+    this.renderer.dispose();
+  }
 }

@@ -21,7 +21,9 @@ const after = document.querySelector<HTMLElement>('#index');
 const COUNT = nodes.length;
 
 let stage: Stage | null = null;
+let teardown: (() => void) | null = null;
 let current = -1;
+let labelsVisible = false;
 
 /** Where the scroll position falls on the route: whole numbers are stops. */
 function route(): number {
@@ -59,6 +61,8 @@ function sync() {
 function drawLabels(s: Stage) {
   if (!names) return;
   const seen = Math.min(1, Math.max(0, (s.visibleAt(COUNT + 1) - 0.6) / 0.4));
+  if (!seen && !labelsVisible) return;
+  labelsVisible = seen > 0;
   names.style.opacity = String(seen);
   names.style.visibility = seen ? 'visible' : 'hidden';
   if (seen) labels.forEach((l, i) => {
@@ -86,7 +90,7 @@ buttons.forEach((b, i) => b.addEventListener('click', () => run(i)));
 const contextflow = stops.findIndex((s) => s.id === 'contextflow') - 1;
 addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() !== 'w' || e.repeat || e.metaKey || e.ctrlKey !== e.altKey || current !== contextflow) return;
-  if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+  if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]')) return;
   run(contextflow);
 });
 
@@ -95,7 +99,9 @@ addEventListener('resize', sync);
 sync();
 
 function useStills() {
-  stage?.stop();
+  teardown?.();
+  teardown = null;
+  stage?.dispose();
   stage = null;
   root.classList.remove('flying');
   // Sections are shorter with stills, so hold on to the one being read.
@@ -115,7 +121,10 @@ async function begin() {
     ]);
     const s = new Stage(canvas);
     await s.load((done) => view.style.setProperty('--loaded', String(done)));
-    if (root.dataset.scene !== 'live') return;
+    if (root.dataset.scene !== 'live') {
+      s.dispose();
+      return;
+    }
     stage = s;
     Object.assign(window, { __stage: s });
     s.onDraw = () => {
@@ -124,24 +133,36 @@ async function begin() {
     };
     s.shown = s.wanted = route();
     s.go(route());
-    canvas.addEventListener('webglcontextlost', (e) => {
+    const onLost = (e: Event) => {
       e.preventDefault();
       useStills();
-    });
-    addEventListener('pointermove', (e) => {
+    };
+    const onPointer = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') s.pointer.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
-    }, { passive: true });
-    new ResizeObserver(() => s.resize()).observe(canvas);
+    };
+    const resizeObserver = new ResizeObserver(() => s.resize());
 
     // Draw only while the scene is on screen and the tab is visible.
     let onScreen = true;
     const capturing = new URLSearchParams(location.search).has('capture');
     const gate = () => (onScreen && !document.hidden && stage && !capturing ? s.start() : s.stop());
-    new IntersectionObserver(([entry]) => {
+    const viewObserver = new IntersectionObserver(([entry]) => {
       onScreen = entry!.isIntersecting;
       gate();
-    }).observe(view);
+    });
+
+    canvas.addEventListener('webglcontextlost', onLost);
+    addEventListener('pointermove', onPointer, { passive: true });
+    resizeObserver.observe(canvas);
+    viewObserver.observe(view);
     document.addEventListener('visibilitychange', gate);
+    teardown = () => {
+      canvas.removeEventListener('webglcontextlost', onLost);
+      removeEventListener('pointermove', onPointer);
+      resizeObserver.disconnect();
+      viewObserver.disconnect();
+      document.removeEventListener('visibilitychange', gate);
+    };
     gate();
     view.dataset.ready = '';
   } catch (error) {

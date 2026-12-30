@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { stringify } from 'yaml';
-import { loadConfig } from './config';
+import { isActive, loadConfig } from './config';
 
 async function withConfig(tile: object, check: (path: string) => void, extra: object = {}): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'tessera-config-'));
@@ -91,4 +92,31 @@ test('every project in tessera.yml has an exhibit, and private ones have no link
     if (p.status === 'Currently building') assert.equal(p.url, undefined);
     else assert.ok(p.url);
   }
+});
+
+test('every stop in tessera.yml and the social preview has still images', () => {
+  const { projects } = loadConfig();
+  const dir = resolve(process.cwd(), 'src/assets/stills');
+  assert.ok(existsSync(join(dir, 'social.webp')), 'missing social.webp');
+  for (const id of ['arrival', ...projects.map((p) => p.id), 'overview']) {
+    for (const shape of ['wide', 'tall']) {
+      const file = `${id}-${shape}.webp`;
+      assert.ok(existsSync(join(dir, file)), `missing still ${file}`);
+    }
+  }
+});
+
+test('isActive honours scheduled tile start and end bounds', () => {
+  const tile = {
+    type: 'link' as const,
+    size: '1x1' as const,
+    title: 'Event',
+    url: 'https://example.com',
+    from: new Date('2027-03-01T00:00:00Z'),
+    until: new Date('2027-03-15T00:00:00Z'),
+  };
+  assert.equal(isActive(tile, new Date('2027-02-28T23:59:59Z')), false);
+  assert.equal(isActive(tile, new Date('2027-03-01T00:00:00Z')), true);
+  assert.equal(isActive(tile, new Date('2027-03-15T00:00:00Z')), true);
+  assert.equal(isActive(tile, new Date('2027-03-15T00:00:01Z')), false);
 });

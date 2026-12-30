@@ -64,6 +64,10 @@ export class Mirror {
     renderer.shadowMap.autoUpdate = shadows;
     hidden.forEach((o, i) => (o.visible = seen[i]!));
   }
+
+  dispose() {
+    this.target.dispose();
+  }
 }
 
 function skyMaterial(sky: Sky) {
@@ -202,6 +206,7 @@ export class World {
   sky: Sky;
   motes: ReturnType<typeof dust>;
   sea: THREE.Mesh;
+  private dome: THREE.Mesh;
 
   constructor(renderer: THREE.WebGLRenderer, stone: THREE.Texture, quality: Quality) {
     const { scene, key } = this;
@@ -209,10 +214,10 @@ export class World {
     this.sky = new Sky(quality);
     this.motes = dust({ high: 2600, medium: 1400, low: 600 }[quality.tier]);
     scene.add(this.motes.points);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 48, 24), skyMaterial(this.sky));
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1400, 48, 24), skyMaterial(this.sky));
     // Nearest first, so nothing is worked out that ends up hidden.
-    sky.renderOrder = 3;
-    scene.add(sky);
+    this.dome.renderOrder = 3;
+    scene.add(this.dome);
     scene.environment = this.environment(renderer);
     scene.environmentIntensity = 0.55;
 
@@ -296,5 +301,16 @@ export class World {
     c.near = 1;
     c.far = radius * 5;
     c.updateProjectionMatrix();
+  }
+
+  dispose() {
+    this.sky.dispose();
+    this.mirror.dispose();
+    this.motes.dispose();
+    this.scene.environment?.dispose();
+    for (const m of [this.dome, this.floor, this.sea]) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
   }
 }

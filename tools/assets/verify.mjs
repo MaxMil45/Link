@@ -3,7 +3,10 @@ import { chromium } from 'playwright-core';
 const url = process.argv[2] ?? 'http://localhost:4321/';
 const out = process.argv[3];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu'] });
-const check = (name, ok, extra = '') => console.log(ok ? 'ok  ' : 'FAIL', name, extra);
+const check = (name, ok, extra = '') => {
+  if (!ok) process.exitCode = 1;
+  console.log(ok ? 'ok  ' : 'FAIL', name, extra);
+};
 const watch = (page) => {
   const bad = [];
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && bad.push(m.text().slice(0, 300)));

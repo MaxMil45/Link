@@ -1,5 +1,5 @@
 ---
-import type { Tile } from '../lib/build';
+import { formatRepoMeta, type Tile } from '../lib/build';
 
 interface Props {
   tile: Tile;
@@ -9,15 +9,6 @@ const { tile } = Astro.props;
 const Tag = tile.kind === 'note' ? 'div' : 'a';
 const href = tile.kind === 'note' ? undefined : tile.url;
 const external = href && !href.startsWith('mailto:') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
-
-const ago = (iso: string) => {
-  const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (!Number.isFinite(days)) return '';
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  if (days < 30) return rtf.format(-days, 'day');
-  if (days < 365) return rtf.format(-Math.round(days / 30), 'month');
-  return rtf.format(-Math.round(days / 365), 'year');
-};
 
 // Contribution graph: bucket each day into 5 levels by quartiles of active days.
 let graph: { cells: { x: number; y: number; level: number }[]; width: number } | null = null;
@@ -31,10 +22,7 @@ if (tile.kind === 'graph' && tile.data && tile.data.weeks.length > 0) {
     cells: tile.data.weeks.flatMap((w, x) => w.map((n, y) => ({ x, y, level: level(n) }))),
   };
 }
-const repoMeta =
-  tile.kind === 'repo'
-    ? [tile.data.language, ago(tile.data.pushedAt) && `Updated ${ago(tile.data.pushedAt)}`].filter(Boolean).join(' / ')
-    : '';
+const repoMeta = tile.kind === 'repo' ? formatRepoMeta(tile.data) : '';
 ---
 
 <Tag class:list={['tile', `s-${tile.size}`, `k-${tile.kind}`]} href={href} {...external}>

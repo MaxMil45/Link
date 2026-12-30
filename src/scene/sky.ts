@@ -60,6 +60,12 @@ export class Sky {
     this.quad.render(renderer);
     renderer.setRenderTarget(null);
   }
+
+  dispose() {
+    this.target.dispose();
+    (this.quad.material as THREE.Material).dispose();
+    this.quad.dispose();
+  }
 }
 
 /** Motes hanging over the disc. They catch the core's light as they pass it. */
@@ -103,5 +109,12 @@ export function dust(count: number) {
       void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC * pow(max(1.0 - r, 0.0), 1.6), 1.0); }`,
   }));
   points.frustumCulled = false;
-  return { points, uHeight };
+  return {
+    points,
+    uHeight,
+    dispose() {
+      g.dispose();
+      (points.material as THREE.Material).dispose();
+    },
+  };
 }

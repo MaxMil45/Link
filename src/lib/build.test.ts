@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { stringify } from 'yaml';
-import { buildPage } from './build';
+import { buildPage, formatRepoMeta } from './build';
 
 const realFetch = globalThis.fetch;
 const realToken = process.env.GITHUB_TOKEN;
@@ -70,4 +70,24 @@ test('buildPage falls back cleanly when live APIs fail without fetching favicons
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('formatRepoMeta includes stars, language, and clamped relative update dates', () => {
+  const now = Date.parse('2026-06-15T12:00:00Z');
+  assert.equal(
+    formatRepoMeta({ stars: 1200, language: 'Rust', pushedAt: '2026-06-10T12:00:00Z' }, now),
+    '1,200 stars / Rust / Updated 5 days ago',
+  );
+  assert.equal(
+    formatRepoMeta({ stars: 1, language: null, pushedAt: '2026-06-16T00:00:00Z' }, now),
+    '1 star / Updated today',
+  );
+  assert.equal(
+    formatRepoMeta({ stars: 0, language: 'TypeScript', pushedAt: '2026-03-15T12:00:00Z' }, now),
+    'TypeScript / Updated 3 months ago',
+  );
+  assert.equal(
+    formatRepoMeta({ stars: 0, language: null, pushedAt: 'not-a-date' }, now),
+    '',
+  );
 });

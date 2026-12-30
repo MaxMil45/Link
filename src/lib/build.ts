@@ -105,3 +105,20 @@ function handle(url: string): string | undefined {
     return undefined;
   }
 }
+
+/** Format a GitHub repo tile's metadata line: stars, primary language and last update. */
+export function formatRepoMeta(data: Pick<RepoData, 'stars' | 'language' | 'pushedAt'>, now = Date.now()): string {
+  const stars = data.stars > 0 ? `${data.stars.toLocaleString('en-GB')} ${data.stars === 1 ? 'star' : 'stars'}` : '';
+  const updated = relativeAgo(data.pushedAt, now);
+  return [stars, data.language, updated && `Updated ${updated}`].filter(Boolean).join(' / ');
+}
+
+function relativeAgo(iso: string, now: number): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return '';
+  const days = Math.max(0, Math.round((now - ms) / 86_400_000));
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  if (days < 30) return rtf.format(-days, 'day');
+  if (days < 365) return rtf.format(-Math.round(days / 30), 'month');
+  return rtf.format(-Math.round(days / 365), 'year');
+}
