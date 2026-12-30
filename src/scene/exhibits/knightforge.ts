@@ -144,8 +144,9 @@ export const knightforge: ExhibitDef = {
     // ----- pieces: one instanced mesh per kind, tinted by side
     const men = new Map<string, THREE.InstancedMesh>();
     const stone = mats.marble({ scale: 0.3, roughness: 0.3 });
-    const ghost = assets.knight.filter((p) => p.material === 'skin' || p.material === 'ghost').map((p) => p.geometry.clone().translate(0, -0.335, -0.09).scale(3.1, 3.1, 3.1).translate(0, 0.5, 0));
-    const horse = merge([...ghost, turned([[0.84, 0], [0.84, 0.28], [0.62, 0.5], [0, 0.5]], 20)]);
+    const mane = assets.horse.clone().translate(0, -0.335, -0.09).scale(3.1, 3.1, 3.1).translate(0, 0.5, 0);
+    mane.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(mane.attributes.position!.count * 2), 2));
+    const horse = merge([mane, turned([[0.84, 0], [0.84, 0.28], [0.62, 0.5], [0, 0.5]], 20)]);
     for (const k of 'prbqkn') {
       const g = k === 'n' ? horse : turned(PIECES[k]!, 20);
       const m = new THREE.InstancedMesh(g, stone, 16);
@@ -263,6 +264,7 @@ export const knightforge: ExhibitDef = {
     return {
       exhibit: {
         group,
+        movers: train.map((g) => g.m),
         update(t, dt) {
           last = t;
           train.forEach(({ m, speed: v }) => (m.rotation.x += v * dt * 0.8));

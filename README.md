@@ -111,16 +111,19 @@ For a custom domain, add it in **Settings → Pages**.
 | `src/scene/boot.ts` | Connects scroll, buttons and the map to the scene; falls back to stills |
 | `src/scene/stage.ts` | Renderer, frame loop, quality tiers, which exhibit is awake |
 | `src/scene/director.ts` | The camera's route |
-| `src/scene/world.ts` | Sky, sea, floor channels, reflections, lights |
+| `src/scene/world.ts` | Sea, floor channels, reflections, lights |
+| `src/scene/sky.ts` | Aurora, stars and drifting dust |
+| `src/scene/post.ts` | Contact shade and light rays, added after the scene is drawn |
+| `src/scene/bake.ts` | Joins still shapes so there is less to draw |
 | `src/scene/figure.ts` | The figure at the centre |
 | `src/scene/materials.ts` | Marble, circuit boards, metal, haze and light |
 | `src/scene/exhibits/` | One file per project, plus shared building blocks in `kit.ts` |
 
-Add `?quality=high`, `medium` or `low` to the address to force a quality tier. Otherwise it is picked from the device, and resolution then reflections are lowered if frames run long. Drawing stops when the scene is off screen.
+Add `?quality=high`, `medium` or `low` to the address to force a quality tier. Otherwise it is picked from the device, and contact shade, then resolution, then reflections are lowered if frames run long, and come back once there is time to spare. Drawing stops when the scene is off screen.
 
 ### Assets
 
-Models and recordings are in `src/assets/scene/`, made by the scripts in `tools/assets/` (`cut.py` slices the sculptures, `pack.mjs` compresses). Sources and licences are in [`CREDITS.md`](./CREDITS.md).
+Models and recordings are in `src/assets/scene/`, made by the scripts in `tools/assets/` (`cut.py` slices the sculptures, `pack.mjs` compresses, `horse.mjs` makes the light knight for the small chess pieces). Sources and licences are in [`CREDITS.md`](./CREDITS.md).
 
 After changing the scene, renew the stills and the social image:
 

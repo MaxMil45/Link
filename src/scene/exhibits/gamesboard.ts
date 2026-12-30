@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { beam, light, soften } from '../materials';
 import { BRONZE, ICE, SANS, TEAL, canvasTexture, easeOut, random, smooth } from '../shared';
-import { V, box, dais, joined, put, rbox, solid, strand, turned, type ExhibitDef } from './kit';
+import { V, atlased, box, cells, dais, joined, put, rbox, solid, strand, turned, type ExhibitDef } from './kit';
 
 const WORDS = ['Lantern', 'Compass', 'Velvet', 'Bridge', 'Falcon', 'Glacier', 'Marble', 'Orchard', 'Phoenix', 'Signal', 'Pillar', 'Rocket', 'Summit', 'Beacon', 'Dagger', 'Shadow', 'Voyage', 'Anchor', 'Castle', 'Harbour', 'Crown', 'Ferry', 'Coral', 'Mirror', 'Island'];
 type Side = 'a' | 'b' | 'n' | 'x';
@@ -92,17 +92,12 @@ export const gamesboard: ExhibitDef = {
         x.fillText(w.toUpperCase(), cx + 128, cy + 97);
       });
     });
-    const faceMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.55 });
-    const faces = WORDS.map((_, i) => {
-      const g = new THREE.PlaneGeometry(CW - 0.1, CH - 0.1).rotateX(-Math.PI / 2).translate(0, 0.05, 0);
-      const uv = g.attributes.uv!;
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % 5) + uv.getX(k)) / 5, (4 - Math.floor(i / 5) + uv.getY(k)) / 5);
-      const m = new THREE.Mesh(g, faceMat);
-      m.matrixAutoUpdate = false;
-      m.receiveShadow = true;
-      group.add(m);
-      return m;
-    });
+    const cardFace = new THREE.PlaneGeometry(CW - 0.1, CH - 0.1).rotateX(-Math.PI / 2).translate(0, 0.05, 0);
+    cardFace.setAttribute('aCell', cells(25, 5, 5));
+    const faces = new THREE.InstancedMesh(cardFace, atlased(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.55 }), 5, 5), 25);
+    faces.receiveShadow = true;
+    faces.frustumCulled = false;
+    group.add(faces);
     const tint = () => {
       sides.forEach((s, i) => backs.setColorAt(i, new THREE.Color(HEX[s])));
       backs.instanceColor!.needsUpdate = true;
@@ -236,6 +231,7 @@ export const gamesboard: ExhibitDef = {
     return {
       exhibit: {
         group,
+        movers: [...leaves.map((l) => l.g), ...heads.map((h) => h.body), target],
         update(t) {
           last = t;
           const q = (t + offset) % PERIOD;
@@ -269,10 +265,9 @@ export const gamesboard: ExhibitDef = {
             mat.compose(pos, quat, size.copy(one).multiplyScalar(q < 1.6 || q > PERIOD - 1.6 ? 0.0001 : 1));
             bodies.setMatrixAt(i, mat);
             backs.setMatrixAt(i, mat);
-            faces[i]!.matrix.copy(mat);
-            faces[i]!.matrixWorldNeedsUpdate = true;
+            faces.setMatrixAt(i, mat);
           }
-          bodies.instanceMatrix.needsUpdate = backs.instanceMatrix.needsUpdate = true;
+          bodies.instanceMatrix.needsUpdate = faces.instanceMatrix.needsUpdate = backs.instanceMatrix.needsUpdate = true;
           for (const [inst, sgn, count] of [[pawnsA, -1, 9], [pawnsB, 1, 8]] as const) {
             for (let i = 0; i < count; i++) {
               const u = easeOut((q - 6.1 - i * 0.1) / 0.6) * (1 - fold);

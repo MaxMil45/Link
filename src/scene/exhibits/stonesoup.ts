@@ -225,6 +225,7 @@ export const stonesoup: ExhibitDef = {
     return {
       exhibit: {
         group,
+        movers: [head],
         update(_t, dt) {
           step(dt);
           paint();

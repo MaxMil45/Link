@@ -146,7 +146,7 @@ export const doorbell: ExhibitDef = {
     for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
       arms.push(box(0.36, 0.035, 0.035, x * (1 - 0.18), y, z), box(0.035, 0.22, 0.035, x, y * (1 - 0.11), z), box(0.035, 0.035, 0.36, x, y, z * (1 - 0.18)));
     }
-    const cage = new THREE.Mesh(joined(arms.map((a) => a.toNonIndexed())), bracketMat);
+    const cage = new THREE.Mesh(joined(arms), bracketMat);
     brackets.add(cage);
 
     // ----- the screen: what the camera sees, with the box it found
@@ -207,6 +207,7 @@ export const doorbell: ExhibitDef = {
     return {
       exhibit: {
         group,
+        movers: [visitor, brackets, cage, stand, eye],
         update(t) {
           last = t;
           const q = (t + offset) % PERIOD;

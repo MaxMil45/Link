@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import recording from '../../assets/scene/whydunit-recording.json';
 import { beam, light } from '../materials';
 import { BRONZE, ICE, MONO, SANS, TEAL, canvasTexture, clamp, easeOut, lerp, smooth } from '../shared';
-import { V, box, cyl, dais, joined, put, rbox, solid, strand, turned, type ExhibitDef } from './kit';
+import { V, atlased, box, cells, cyl, dais, joined, put, rbox, solid, strand, turned, type ExhibitDef } from './kit';
 
 const NAMES = recording.packages.map((p) => p.replace('@demo/', ''));
 const N = NAMES.length;
@@ -106,13 +106,8 @@ export const whydunit: ExhibitDef = {
       NAMES.forEach((name, n) => x.fillText(name, (n % 5) * 256 + 128, Math.floor(n / 5) * 128 + 64, 240));
     });
     const face = new THREE.PlaneGeometry(1.66, 0.83).translate(0, 0.77, SIZE / 2 + 0.012);
-    face.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(NAMES.flatMap((_, n) => [(n % 5) / 5, 1 - (Math.floor(n / 5) + 1) / 8])), 2));
-    const ink = new THREE.MeshStandardMaterial({ map: names, color: '#12191b', transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 });
-    ink.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n attribute vec2 aCell;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = vMapUv * vec2(0.2, 0.125) + aCell;');
-    };
-    ink.customProgramCacheKey = () => 'crate-name';
+    face.setAttribute('aCell', cells(N, 5, 8));
+    const ink = atlased(new THREE.MeshStandardMaterial({ map: names, color: '#12191b', transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }), 5, 8);
     const labels = instanced(face, ink);
     const movers = [bodies, lids, bands, glow, labels];
 
@@ -150,7 +145,7 @@ export const whydunit: ExhibitDef = {
 
     // The stolen secret, carried up the line again and again once the culprit is known.
     const path = new THREE.CatmullRomCurve3([V(X(CULPRIT), Y(CULPRIT) + 2.6, Z(CULPRIT)), V(X(CULPRIT) * 0.72, lerp(Y(CULPRIT) + BODY, EAR.y, 0.68), lerp(Z(CULPRIT), EAR.z, 0.42)), V(X(CULPRIT) * 0.16, EAR.y - 1.25, EAR.z + 0.25), EAR]);
-    const secret = new THREE.Mesh(joined([new THREE.TorusGeometry(0.2, 0.06, 8, 24).toNonIndexed(), box(0.08, 0.5, 0.08, 0, -0.44, 0).toNonIndexed(), box(0.2, 0.08, 0.08, 0.1, -0.62, 0).toNonIndexed(), box(0.15, 0.08, 0.08, 0.08, -0.46, 0).toNonIndexed()]), light(BRONZE, 4, power));
+    const secret = new THREE.Mesh(joined([new THREE.TorusGeometry(0.2, 0.06, 8, 24), box(0.08, 0.5, 0.08, 0, -0.44, 0), box(0.2, 0.08, 0.08, 0.1, -0.62, 0), box(0.15, 0.08, 0.08, 0.08, -0.46, 0)]), light(BRONZE, 4, power));
     group.add(secret);
 
     // ----- the readout: what is switched on, and what came of it
@@ -196,6 +191,7 @@ export const whydunit: ExhibitDef = {
     return {
       exhibit: {
         group,
+        movers: [secret],
         update(t) {
           last = t;
           const q = (t + offset) % PERIOD;

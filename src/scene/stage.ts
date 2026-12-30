@@ -1,18 +1,20 @@
 /** Owns the renderer, the frame loop, and which exhibit is awake. */
 import * as THREE from 'three';
-import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
+import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, FXAAEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
 import { loadAssets } from './assets';
+import { bake } from './bake';
 import { Director, STOPS } from './director';
 import { Figure } from './figure';
 import { Materials } from './materials';
-import { COUNT, G, RING, angleOf, clamp, lerp, smooth, type Exhibit, type Quality } from './shared';
+import { COUNT, G, RING, angleOf, clamp, lerp, slim, smooth, type Exhibit, type Quality } from './shared';
+import { LightEffect } from './post';
 import { World } from './world';
 import { EXHIBITS } from './exhibits';
 
 export const QUALITY: Record<Quality['tier'], Quality> = {
-  high: { tier: 'high', dpr: 1.5, shadow: 2048, reflection: 0.5, msaa: 4 },
-  medium: { tier: 'medium', dpr: 1, shadow: 1024, reflection: 0.25, msaa: 0 },
-  low: { tier: 'low', dpr: 1, shadow: 512, reflection: 0.2, msaa: 0 },
+  high: { tier: 'high', dpr: 1.5, shadow: 2048, reflection: 0.5, msaa: 4, light: 2 },
+  medium: { tier: 'medium', dpr: 1, shadow: 1024, reflection: 0.25, msaa: 0, light: 3 },
+  low: { tier: 'low', dpr: 1, shadow: 512, reflection: 0.2, msaa: 0, light: 0 },
 };
 
 export function pickQuality(gl: WebGL2RenderingContext): Quality {
@@ -22,7 +24,7 @@ export function pickQuality(gl: WebGL2RenderingContext): Quality {
   const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
   const touch = matchMedia('(pointer: coarse)').matches;
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
-  if (touch) return memory <= 4 ? QUALITY.low : { ...QUALITY.medium, dpr: 1.4 };
+  if (touch) return memory <= 4 ? QUALITY.low : { ...QUALITY.medium, dpr: 1.4, light: 0 };
   if (/swiftshader|llvmpipe|basic render/i.test(gpu) || memory <= 4) return QUALITY.low;
   return /nvidia|geforce|radeon (rx|pro)|apple m\d|arc/i.test(gpu) ? QUALITY.high : QUALITY.medium;
 }
@@ -37,6 +39,11 @@ const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 /** The same angle, turned by whole circles to lie closest to `to`. */
 const nearest = (angle: number, to: number) => angle - Math.round((angle - to) / (Math.PI * 2)) * Math.PI * 2;
 
+/** Scratch values, so that running frames leaves nothing behind to be cleaned up. */
+const UP = new THREE.Vector3(0, 1, 0);
+const [t1, t2, t3, t4] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+const view = new THREE.Matrix4();
+
 export class Stage {
   renderer: THREE.WebGLRenderer;
   camera = new THREE.PerspectiveCamera(34, 1, 0.5, 2600);
@@ -49,6 +56,7 @@ export class Stage {
   private quality: Quality;
   private composer!: EffectComposer;
   private bloom!: BloomEffect;
+  private lighting: LightEffect | null = null;
   private world!: World;
   private figure!: Figure;
   private director!: Director;
@@ -65,8 +73,15 @@ export class Stage {
   private started = 0;
   private raf = 0;
   private last = 0;
-  private slow = 0;
-  private samples = 0;
+  /** Recent frame times, and what has been given up to keep them short. */
+  private times: number[] = [];
+  private savings: { drop(): void; restore(): void }[] = [];
+  private saved = 0;
+  private worst = 0;
+  private calm = 0;
+  /** Tries left at taking something back; only a try that has to be undone uses one up. */
+  private climbs = 2;
+  private climbed = false;
   private dpr = 1;
   private size = new THREE.Vector2(1, 1);
   private sway = new THREE.Vector2();
@@ -84,6 +99,8 @@ export class Stage {
     this.renderer.shadowMap.enabled = this.quality.shadow > 0;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
+    // Nearest first, so nothing is worked out that ends up hidden; then by surface.
+    this.renderer.setOpaqueSort((a, b) => a.renderOrder - b.renderOrder || a.z - b.z || (a.material?.id ?? 0) - (b.material?.id ?? 0) || a.id - b.id);
     // Reading compile logs waits for the GPU; only worth it while developing.
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
   }
@@ -91,10 +108,12 @@ export class Stage {
   async load(onProgress: (done: number) => void) {
     const assets = await loadAssets(onProgress);
     const { renderer, quality } = this;
-    const mats = new Materials(assets.stone);
+    const mats = new Materials(assets.stone, quality.tier === 'high' ? 8 : 4);
     await new Promise((r) => setTimeout(r));
     this.world = new World(renderer, assets.stone, quality);
     const { scene } = this.world;
+    // The scene is drawn several times a frame but only moves once.
+    scene.matrixWorldAutoUpdate = false;
     mats.reflect(scene.environment);
     this.figure = new Figure(assets, mats);
     scene.add(this.figure.group);
@@ -105,6 +124,8 @@ export class Stage {
       await breathe();
       const power = { value: 0 };
       const { exhibit } = make.create({ assets, mats, power, quality, world: this.world });
+      await breathe();
+      bake(exhibit.group, exhibit.movers, mats);
       const a = angleOf(i);
       exhibit.group.position.set(Math.sin(a) * RING, 0, Math.cos(a) * RING);
       exhibit.group.rotation.y = a;
@@ -119,11 +140,26 @@ export class Stage {
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: quality.msaa });
     this.composer.addPass(new RenderPass(scene, this.camera));
     this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.5, intensity: 0.62, radius: 0.68, levels: quality.tier === 'high' ? 8 : 6 });
+    // Picking out the bright parts at half size already averages every pixel.
+    this.bloom.luminancePass.resolution.scale = 0.5;
     const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
     grain.blendMode.opacity.value = 0.08;
-    const effects = [this.bloom, new VignetteEffect({ offset: 0.22, darkness: 0.62 }), new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }), grain];
-    this.composer.addPass(new EffectPass(this.camera, ...effects));
-    if (!quality.msaa) this.composer.addPass(new EffectPass(this.camera, new SMAAEffect()));
+    this.lighting = quality.light ? new LightEffect(this.camera, quality) : null;
+    const effects = [...(this.lighting ? [this.lighting] : []), this.bloom, new VignetteEffect({ offset: 0.22, darkness: 0.62 }), new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }), grain];
+    const finish = new EffectPass(this.camera, ...effects);
+    // Dark gradients would otherwise show as bands.
+    finish.dithering = true;
+    this.composer.addPass(finish);
+    if (!quality.msaa) this.composer.addPass(new EffectPass(this.camera, new FXAAEffect()));
+    const { downsamplingMipmaps, upsamplingMipmaps } = this.bloom.mipmapBlurPass as unknown as Record<string, THREE.WebGLRenderTarget[]>;
+    slim(renderer, this.composer.inputBuffer, ...downsamplingMipmaps!, ...upsamplingMipmaps!, ...(this.lighting?.rays ?? []));
+    if (!quality.msaa) {
+      // Past the finish the picture has its final colours; it needs no more depth than the screen.
+      const { texture } = this.composer.outputBuffer;
+      texture.type = THREE.UnsignedByteType;
+      texture.colorSpace = THREE.SRGBColorSpace;
+    }
+    this.plan();
 
     this.resize();
     G.core.value = 1;
@@ -136,6 +172,37 @@ export class Stage {
     renderer.setRenderTarget(null);
     await compiled;
     target.dispose();
+    await this.warm(breathe);
+  }
+
+  /** Draw every exhibit once, out of sight, so nothing has to be handed to the GPU mid-flight. */
+  private async warm(breathe: () => Promise<unknown>) {
+    const { shown, still } = this;
+    this.still = true;
+    const groups = this.exhibits.map((e) => e.group);
+    groups.forEach((g) => (g.visible = false));
+    for (let i = 0; i <= COUNT; i++) {
+      const root = i ? groups[i - 1]! : this.figure.group;
+      const was: [THREE.Object3D, boolean, boolean][] = [];
+      root.traverse((o) => {
+        was.push([o, o.visible || o === root, o.frustumCulled]);
+        o.visible = true;
+        o.frustumCulled = false;
+      });
+      this.shown = i;
+      this.place(i);
+      this.draw();
+      for (const [o, visible, culled] of was) {
+        o.visible = visible;
+        o.frustumCulled = culled;
+      }
+      root.visible = i === 0;
+      await breathe();
+    }
+    groups.forEach((g) => (g.visible = true));
+    this.shown = shown;
+    this.still = still;
+    this.place(shown);
   }
   private powers: { value: number }[] = [];
 
@@ -148,6 +215,7 @@ export class Stage {
     this.renderer.setPixelRatio(this.dpr);
     this.composer?.setSize(w, h, false);
     this.world?.mirror.resize(w * this.dpr, h * this.dpr);
+    if (this.world) this.world.motes.uHeight.value = h * this.dpr * 0.5;
     this.camera.aspect = w / h;
     this.stats.dpr = this.dpr;
   }
@@ -211,26 +279,60 @@ export class Stage {
     return this.exhibits[i]?.action?.();
   }
 
-  /** Lower resolution first, then reflections, whenever frames run long. */
+  /** What can be given up when frames run long, least noticed first. */
+  private plan() {
+    const { lighting, quality } = this;
+    if (lighting) this.savings.push({ drop: () => (lighting.enabled = false), restore: () => (lighting.enabled = true) });
+    const least = matchMedia('(pointer: coarse)').matches ? 0.95 : 0.7;
+    let from = Math.min(quality.dpr, window.devicePixelRatio || 1);
+    while (from > least) {
+      const [high, low] = [from, Math.max(least, from * 0.86)];
+      this.savings.push({ drop: () => this.sharpness(low), restore: () => this.sharpness(high) });
+      from = low;
+    }
+    const { mirror, sea } = this.world;
+    if (!mirror.enabled) return;
+    const reflect = (on: boolean) => {
+      mirror.enabled = on;
+      (sea.material as THREE.ShaderMaterial).uniforms.uHasMirror!.value = on ? 1 : 0;
+      if (on) mirror.resize(this.size.x * this.dpr, this.size.y * this.dpr);
+    };
+    this.savings.push({ drop: () => reflect(false), restore: () => reflect(true) });
+  }
+
+  private sharpness(dpr: number) {
+    this.dpr = dpr;
+    this.resize();
+  }
+
+  /** Give something up as soon as frames run long, and take it back once there is time to spare. */
   private adapt(dt: number) {
     if (this.still || dt > 0.25) return;
-    this.samples++;
-    this.slow += dt;
-    if (this.samples < 45) return;
-    const average = this.slow / this.samples;
-    this.samples = this.slow = 0;
-    // Phones aim for 30 frames a second or better, everything else for 60.
-    const touch = matchMedia('(pointer: coarse)').matches;
-    const budget = touch ? 0.03 : 0.0185;
-    const least = touch ? 0.95 : 0.7;
-    if (average < budget) return;
-    if (this.dpr > least) {
-      this.dpr = Math.max(least, this.dpr * 0.86);
-      this.renderer.setPixelRatio(this.dpr);
-      this.resize();
-    } else if (this.world.mirror.enabled && average > budget * 1.25) {
-      this.world.mirror.enabled = false;
-      (this.world.sea.material as THREE.ShaderMaterial).uniforms.uHasMirror!.value = 0;
+    this.times.push(dt);
+    const { times, savings } = this;
+    if (times.length < 30 && (times.length < 12 || times.reduce((a, b) => a + b, 0) < 0.6)) return;
+    // The odd hiccup is not a reason to look worse.
+    times.sort((a, b) => a - b).length -= 2;
+    const average = times.reduce((a, b) => a + b, 0) / times.length;
+    times.length = 0;
+    if (average > 0.0185) {
+      this.calm = 0;
+      if (this.climbed) this.climbs--;
+      this.climbed = false;
+      this.worst = this.saved ? Math.max(this.worst, average) : average;
+      if (this.saved < savings.length) savings[this.saved++]!.drop();
+      else if (savings.length && average > this.worst * 0.9) {
+        // None of it helped, so the limit is elsewhere (a phone saving power, say). Look good instead.
+        while (this.saved) savings[--this.saved]!.restore();
+        savings.length = 0;
+      }
+    } else if (this.saved && this.climbs) {
+      this.calm += average * 30;
+      const resting = !this.leap && !this.glide && this.shown === this.wanted;
+      if (this.calm < 10 || !resting) return;
+      this.calm = 0;
+      this.climbed = true;
+      savings[--this.saved]!.restore();
     }
   }
 
@@ -245,7 +347,7 @@ export class Stage {
       const e = ease(clamp(l.t));
       // Momentum from before the flight fades over its first second or so.
       const coast = 0.6 * (1 - Math.exp((-l.t * l.time) / 0.6));
-      const from = l.from.clone().addScaledVector(l.speed, coast);
+      const from = t1.copy(l.from).addScaledVector(l.speed, coast);
       // Orbit the figure rather than crossing it, rising on the way.
       const to = director.position;
       const a = Math.atan2(from.x, from.z);
@@ -254,15 +356,16 @@ export class Stage {
       const out = lerp(Math.hypot(from.x, from.z), Math.hypot(to.x, to.z), e);
       const lift = Math.sin(e * Math.PI) ** 2 * Math.min(34, 4 + Math.abs(l.sweep) * 14);
       camera.position.set(Math.sin(angle) * out, lerp(from.y, to.y, e) + lift, Math.cos(angle) * out);
-      this.look.lerpVectors(l.look.clone().addScaledVector(l.turn, coast), director.look, e);
+      this.look.lerpVectors(t2.copy(l.look).addScaledVector(l.turn, coast), director.look, e);
       shiftX = lerp(l.shift[0], shiftX, e);
       shiftY = lerp(l.shift[1], shiftY, e);
     }
     this.path.copy(camera.position);
-    this.shift = [shiftX, shiftY];
+    this.shift[0] = shiftX;
+    this.shift[1] = shiftY;
     if (!this.still) {
       const d = camera.position.distanceTo(this.look);
-      const side = new THREE.Vector3().subVectors(camera.position, this.look).cross(camera.up).normalize();
+      const side = t1.subVectors(camera.position, this.look).cross(camera.up).normalize();
       const t = G.time.value;
       camera.position.addScaledVector(side, d * (this.sway.x * -0.035 + Math.sin(t * 0.21) * 0.006));
       camera.position.y += d * (this.sway.y * 0.02 + Math.sin(t * 0.27) * 0.004);
@@ -291,7 +394,7 @@ export class Stage {
       if (Math.abs(this.wanted - this.shown) < 0.0004) this.shown = this.wanted;
     }
     this.opened = Math.min(1, this.opened + dt / 3.6);
-    const [path, look] = [this.path.clone(), this.look.clone()];
+    const [path, look] = [t3.copy(this.path), t4.copy(this.look)];
     this.place(this.shown);
     if (dt > 0) {
       this.speed.subVectors(this.path, path).divideScalar(dt);
@@ -346,16 +449,16 @@ export class Stage {
     if (at >= 0 && at < COUNT) {
       const a = angleOf(at);
       const f = EXHIBITS[at]!;
-      const turn = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-      const base = turn(0, 0, RING);
-      world.aim(base.clone().add(turn(0, 6, 0)), turn(...f.key).normalize(), 21);
+      const base = t1.set(0, 0, RING).applyAxisAngle(UP, a);
+      const turn = (at: readonly [number, number, number]) => t2.set(...at).applyAxisAngle(UP, a);
+      world.aim(t3.copy(base).setY(6), turn(f.key).normalize(), 21);
       world.key.intensity = 1.9 * lit;
-      world.accent.position.copy(base).add(turn(...f.accent));
+      world.accent.position.copy(base).add(turn(f.accent));
       world.accent.intensity = 70 * lit;
-      world.warm.position.copy(base).add(turn(...f.warm));
+      world.warm.position.copy(base).add(turn(f.warm));
       world.warm.intensity = 90 * lit;
     } else {
-      world.aim(new THREE.Vector3(0, 24, 0), new THREE.Vector3(-0.62, 0.62, 0.72).normalize(), 44);
+      world.aim(t1.set(0, 24, 0), t2.set(-0.62, 0.62, 0.72).normalize(), 44);
       world.key.intensity = 2.7 * lit;
       world.accent.intensity = 0;
       world.warm.position.set(-20, 10, 30);
@@ -366,17 +469,23 @@ export class Stage {
   private frustum = new THREE.Frustum();
   private sphere = new THREE.Sphere();
   private inView(o: THREE.Object3D) {
-    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    this.frustum.setFromProjectionMatrix(view.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     this.sphere.center.copy(o.position).setY(8);
     this.sphere.radius = 18;
     return this.frustum.intersectsSphere(this.sphere);
   }
 
-  /** Exhibits too far off for their reflection to be worth drawing on lesser hardware. */
-  private beyond() {
-    if (this.quality.tier === 'high') return [];
-    return this.exhibits.filter((e) => e.group.position.distanceTo(this.camera.position) > 110).map((e) => e.group);
+  /** What the mirror leaves out: itself, and on lesser hardware exhibits too far off to make a difference. */
+  private unreflected() {
+    const { world, hidden } = this;
+    hidden.length = 0;
+    hidden.push(world.floor, world.sea, world.motes.points);
+    if (this.quality.tier !== 'high') {
+      for (const { group } of this.exhibits) if (group.position.distanceTo(this.camera.position) > 110) hidden.push(group);
+    }
+    return hidden;
   }
+  private hidden: THREE.Object3D[] = [];
 
   /** True for the part of a flight before its destination comes into view. */
   get flying() {
@@ -398,6 +507,7 @@ export class Stage {
   private draw() {
     const { renderer, world, camera } = this;
     renderer.info.reset();
+    world.scene.updateMatrixWorld();
     const i = Math.round(this.shown) - 1;
     this.exhibits[i]?.render?.(renderer, world.scene);
     // Below the top tier, shadows and reflections take turns: each is one frame old at most.
@@ -405,7 +515,9 @@ export class Stage {
     const odd = this.stats.frames % 2 === 1;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = every || odd;
-    if (every || !odd) world.mirror.render(renderer, world.scene, camera, [world.floor, world.sea, ...this.beyond()]);
+    // The sky moves too slowly to need every frame.
+    if (this.still || this.stats.frames % 4 === 1) world.sky.render(renderer);
+    if (every || !odd) world.mirror.render(renderer, world.scene, camera, this.unreflected());
     this.composer.render();
     this.onDraw?.();
   }

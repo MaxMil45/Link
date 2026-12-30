@@ -254,6 +254,7 @@ export const contextflow: ExhibitDef = {
     return {
       exhibit: {
         group,
+        movers: [...caps, ...panes].map((m) => m.g),
         update(t, dt) {
           const now = G.time.value;
           if (t < 0.05 && dt > 0) pressed = now + 1.9; // first press comes by itself, once the scatter has been seen

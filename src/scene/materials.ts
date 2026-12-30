@@ -1,6 +1,6 @@
 /** Every surface in the scene: marble, black glass, metal, circuit boards and light. */
 import * as THREE from 'three';
-import { G, TEAL, random } from './shared';
+import { BRONZE, G, ICE, TEAL, random } from './shared';
 
 /**
  * Haze. Replaces three's fog with height-based haze plus light scattered from the
@@ -44,6 +44,9 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
   // One invalid pixel would spread through the bloom; keep everything finite.
   gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 60.0);
 #endif`;
+
+// Three works out the full shine of every light at every pixel, even where the light does not reach.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
 
 /** Routes the engraved circuit pattern. R: trace, G: distance along it, B: pads. */
 function circuitTexture(size = 1024) {
@@ -152,6 +155,20 @@ export function soften<T extends THREE.Material>(m: T, amount = 0.05): T {
   return m;
 }
 
+/** Let the parts of one joined shape slide on their own: corner `aPart` says which part it belongs to. */
+export function sliding<T extends THREE.Material>(m: T, shifts: THREE.Vector3[]): T {
+  const before = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.uniforms.uShift = { value: shifts };
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n attribute float aPart; uniform vec3 uShift[${shifts.length}];`)
+      .replace('#include <project_vertex>', 'transformed += uShift[int(aPart + 0.5)];\n#include <project_vertex>');
+  };
+  m.customProgramCacheKey = () => `${key}slide${shifts.length}`;
+  return m;
+}
+
 export interface MarbleOptions {
   /** Texture repeats per unit of the object's own space. */
   scale?: number;
@@ -165,6 +182,10 @@ export interface MarbleOptions {
   side?: THREE.Side;
   /** Light seeping into the stone from the hardware behind it. */
   seep?: number;
+  /** A line of light climbs the stone and shows the circuits under its surface. */
+  scan?: boolean;
+  /** Many joined shapes: scale, roughness and the shape's own space come with the corners. */
+  joined?: boolean;
   /** Extra vertex code that may change `transformed` and `objectNormal`. */
   vertex?: { pars: string; normal: string; body: string; uniforms: Record<string, THREE.IUniform> };
 }
@@ -176,6 +197,9 @@ export class Materials {
   bronze = new THREE.MeshStandardMaterial({ color: '#e08a52', roughness: 0.36, metalness: 1, envMapIntensity: 1.1, emissive: new THREE.Color(0.03, 0.011, 0.003) });
   gloss = soften(new THREE.MeshStandardMaterial({ color: '#05090b', roughness: 0.1, metalness: 0.15, envMapIntensity: 0.6 }));
 
+  /** Shadows of repeated shapes, apart from single ones for the same reason as `instanced`. */
+  shade = new THREE.MeshDepthMaterial();
+
   /** Metals and glass need more to reflect than stone does, so they carry the map themselves. */
   reflect(env: THREE.Texture | null) {
     for (const m of [this.steel, this.dark, this.bronze, this.gloss]) {
@@ -184,9 +208,9 @@ export class Materials {
     }
   }
 
-  constructor(public stone: THREE.Texture) {
+  constructor(public stone: THREE.Texture, sharpness = 8) {
     stone.wrapS = stone.wrapT = THREE.RepeatWrapping;
-    stone.anisotropy = 8;
+    stone.anisotropy = this.circuit.anisotropy = sharpness;
   }
 
   /** Carrara or black marble, projected from three sides so any shape can wear it. */
@@ -203,16 +227,18 @@ export class Materials {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, {
         uStone: { value: this.stone }, uScale: { value: o.scale ?? 0.09 }, uSeep: { value: o.seep ?? 0 }, uCore: G.core,
+        ...(o.scan ? { uCircuit: { value: this.circuit }, uTime: G.time } : {}),
       }, o.vertex?.uniforms);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
           varying vec3 vObj; varying vec3 vObjN; varying float vAo;
           ${o.ao ? 'attribute float _ao;' : ''}
+          ${o.joined ? 'attribute vec4 aStone; attribute vec3 aFlat; varying float vRough;' : ''}
           ${o.vertex?.pars ?? ''}`)
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-          vObjN = objectNormal; ${o.vertex?.normal ?? ''}`)
+          vObjN = ${o.joined ? 'aFlat' : 'objectNormal'}; ${o.vertex?.normal ?? ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vObj = position; vAo = ${o.ao ? '_ao' : '1.0'};
+          vObj = ${o.joined ? 'aStone.xyz; vRough = aStone.w' : 'position'}; vAo = ${o.ao ? '_ao' : '1.0'};
           #ifdef USE_INSTANCING
             vObj += vec3(float(gl_InstanceID) * 3.7, float(gl_InstanceID) * 1.3, 0.0);
           #endif
@@ -221,9 +247,16 @@ export class Materials {
         .replace('#include <common>', `#include <common>
           varying vec3 vObj; varying vec3 vObjN; varying float vAo;
           uniform sampler2D uStone; uniform float uScale, uSeep, uCore;
+          ${o.joined ? 'varying float vRough;' : ''}
+          ${o.scan ? 'uniform sampler2D uCircuit; uniform float uTime;' : ''}
           float tri(vec3 p, vec3 n) {
-            vec3 w = pow(abs(n) + 1e-3, vec3(4.0)); w /= dot(w, vec3(1.0));
-            return dot(w, vec3(texture2D(uStone, p.zy).${ch}, texture2D(uStone, p.xz).${ch}, texture2D(uStone, p.xy).${ch}));
+            vec3 w = n * n; w *= w; w /= max(dot(w, vec3(1.0)), 1e-5);
+            // Most faces look straight down one axis, so most pixels need one of the three samples.
+            vec3 dx = dFdx(p), dy = dFdy(p); float s = 0.0;
+            if (w.x > 0.02) s += w.x * textureGrad(uStone, p.zy, dx.zy, dy.zy).${ch};
+            if (w.y > 0.02) s += w.y * textureGrad(uStone, p.xz, dx.xz, dy.xz).${ch};
+            if (w.z > 0.02) s += w.z * textureGrad(uStone, p.xy, dx.xy, dy.xy).${ch};
+            return s / dot(w, step(0.02, w));
           }`)
         .replace('#include <map_fragment>', o.map
           ? `float st = tri(vObj * uScale, vObjN);
@@ -233,17 +266,55 @@ export class Materials {
              ${o.dark
                ? 'diffuseColor.rgb *= 0.05 + smoothstep(0.08, 0.6, st) * 0.55;'
                : 'diffuseColor.rgb *= mix(vec3(0.42, 0.46, 0.5), vec3(1.0), smoothstep(0.3, 0.66, st)) * mix(0.86, 1.04, smoothstep(0.35, 0.7, st2));'}`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * mix(1.25, 0.85, st);')
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${o.joined ? 'vRough' : 'roughness'} * mix(1.25, 0.85, st);`)
         .replace('#include <aomap_fragment>', `
           float occ = vAo * vAo; reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ;
           reflectedLight.directDiffuse *= mix(0.35, 1.0, vAo); reflectedLight.directSpecular *= mix(0.2, 1.0, vAo);`)
         .replace('#include <emissivemap_fragment>', `
           float rim = 1.0 - abs(dot(normalize(vViewPosition), normal));
           totalEmissiveRadiance += diffuseColor.rgb * vec3(0.03, 0.09, 0.1) * rim * rim * vAo
-            + vec3(0.03, 0.5, 0.5) * uSeep * uCore * (1.0 - vAo) * 0.5;`);
+            + vec3(0.03, 0.5, 0.5) * uSeep * uCore * (1.0 - vAo) * 0.5;
+          ${o.scan ? `
+          float behind = fract(uTime * 0.075) * 1.9 - 0.25 - vObj.y;
+          float trail = step(0.0, behind) * exp(-behind * 7.0);
+          vec3 sn = abs(vObjN); vec2 suv = sn.y > 0.7 ? vObj.xz : sn.x > sn.z ? vObj.zy : vObj.xy;
+          vec3 sc = texture2D(uCircuit, suv * 1.9).rgb;
+          totalEmissiveRadiance += vec3(0.06, 0.78, 0.74) * uCore
+            * (trail * (sc.r * 1.5 + sc.b * 0.7 + 0.02) + exp(-behind * behind * 90000.0) * 1.6);` : ''}`);
     };
-    m.customProgramCacheKey = () => `marble${o.dark}${!!o.map}${o.ao}${o.vertex?.body ?? ''}`;
+    m.customProgramCacheKey = () => `marble${o.dark}${!!o.map}${o.ao}${!!o.scan}${!!o.joined}${o.vertex?.body ?? ''}`;
+    if (!o.map && !o.normalMap && !o.ao && !o.scan && !o.vertex && !o.color && !o.side && !o.joined) {
+      this.looks.set(m, { kind: 'stone', dark: !!o.dark, scale: o.scale ?? 0.09, roughness: m.roughness });
+    }
     return soften(m, o.dark ? 0.08 : 0.4);
+  }
+
+  private looks = new WeakMap<THREE.Material, { kind: 'stone'; dark: boolean; scale: number; roughness: number }>();
+  private shared = new Map<unknown, THREE.Material>();
+  private once(key: unknown, make: () => THREE.Material) {
+    let m = this.shared.get(key);
+    if (!m) this.shared.set(key, (m = make()));
+    return m;
+  }
+
+  /** What sets `m` apart from others of its kind. */
+  look(m: THREE.Material) {
+    return this.looks.get(m) ?? LIGHTS.get(m);
+  }
+
+  /** The material that many shapes wearing `m`, or something close to it, can share once joined. */
+  joinable(m: THREE.Material): { material: THREE.Material; kind: 'metal' | 'stone' | 'light' } | null {
+    if (m === this.steel || m === this.dark || m === this.bronze || m === this.gloss) return { material: m, kind: 'metal' };
+    const stone = this.looks.get(m);
+    if (stone) return { material: this.once(`stone${stone.dark}`, () => this.marble({ dark: stone.dark, scale: 1, joined: true })), kind: 'stone' };
+    const glow = LIGHTS.get(m);
+    if (glow) return { material: this.once(glow.power, () => light(TEAL, 1, glow.power, true)), kind: 'light' };
+    return null;
+  }
+
+  /** Three rebuilds its settings whenever one material moves between single and repeated shapes, so each gets its own. */
+  instanced(m: THREE.Material) {
+    return m === this.steel || m === this.dark || m === this.bronze ? this.once(m, () => m.clone()) : m;
   }
 
   /** Polished black glass with etched traces. Pulses travel along each trace. */
@@ -278,14 +349,24 @@ export class Materials {
 
 }
 
+/** Lights of a fixed colour, which can be joined with others on the same power. */
+const LIGHTS = new WeakMap<THREE.Material, { color: THREE.Color; gain: number; power: THREE.IUniform }>();
+
 /** A solid emissive surface whose brightness follows a uniform. */
-export function light(color: THREE.Color = TEAL, gain = 2, power: THREE.IUniform = { value: 1 }) {
-  return new THREE.ShaderMaterial({
+export function light(color: THREE.Color = TEAL, gain = 2, power: THREE.IUniform = { value: 1 }, joined = false) {
+  const m = new THREE.ShaderMaterial({
+    defines: joined ? { JOINED: '' } : {},
     uniforms: { uColor: { value: color }, uGain: { value: gain }, uPower: power, ...THREE.UniformsLib.fog },
     fog: true,
     vertexShader: /* glsl */ `
       #include <fog_pars_vertex>
+      #ifdef JOINED
+        attribute vec4 aGlow; varying vec4 vGlow;
+      #endif
       void main() {
+        #ifdef JOINED
+          vGlow = aGlow;
+        #endif
         #ifdef USE_INSTANCING
           vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
         #else
@@ -297,11 +378,20 @@ export function light(color: THREE.Color = TEAL, gain = 2, power: THREE.IUniform
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uGain, uPower;
       #include <fog_pars_fragment>
+      #ifdef JOINED
+        varying vec4 vGlow;
+      #endif
       void main() {
-        gl_FragColor = vec4(uColor * (uGain * uPower + 0.02), 1.0);
+        #ifdef JOINED
+          gl_FragColor = vec4(vGlow.rgb * (vGlow.a * uPower + 0.02), 1.0);
+        #else
+          gl_FragColor = vec4(uColor * (uGain * uPower + 0.02), 1.0);
+        #endif
         #include <fog_fragment>
       }`,
   });
+  if (!joined && (color === TEAL || color === BRONZE || color === ICE)) LIGHTS.set(m, { color, gain, power });
+  return m;
 }
 
 export interface BeamOptions {

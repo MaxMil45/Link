@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import bustUrl from '../assets/scene/bust.glb?url';
 import knightUrl from '../assets/scene/knight.glb?url';
+import horseUrl from '../assets/scene/horse.glb?url';
 import visitorUrl from '../assets/scene/visitor.glb?url';
 import bustColour from '../assets/scene/bust-colour.webp?url';
 import bustNormal from '../assets/scene/bust-normal.webp?url';
@@ -20,6 +21,8 @@ export interface Piece {
 export interface Assets {
   bust: Piece[];
   knight: Piece[];
+  /** A light copy of the knight, for the small chess pieces. */
+  horse: THREE.BufferGeometry;
   visitor: Piece[];
   bustColour: THREE.Texture;
   bustNormal: THREE.Texture;
@@ -51,7 +54,7 @@ export async function loadAssets(onProgress: (done: number) => void): Promise<As
   let done = 0;
   const track = async <T>(p: Promise<T>) => {
     const r = await p;
-    onProgress(++done / 7);
+    onProgress(++done / 8);
     return r;
   };
   const model = async (url: string) => {
@@ -75,12 +78,12 @@ export async function loadAssets(onProgress: (done: number) => void): Promise<As
     t.anisotropy = 8;
     return t;
   };
-  const [bust, knight, visitor, bc, bn, kn, stone] = await Promise.all([
-    track(model(bustUrl)), track(model(knightUrl)), track(model(visitorUrl)),
+  const [bust, knight, horse, visitor, bc, bn, kn, stone] = await Promise.all([
+    track(model(bustUrl)), track(model(knightUrl)), track(model(horseUrl)), track(model(visitorUrl)),
     track(texture(bustColour)), track(texture(bustNormal)), track(texture(knightNormal)), track(texture(stoneUrl)),
   ]);
   return {
-    bust, knight, visitor,
+    bust, knight, horse: horse[0]!.geometry, visitor,
     bustColour: bc, bustNormal: bn, knightNormal: kn, stone,
   };
 }

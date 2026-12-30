@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { beam, light } from '../materials';
 import { BRONZE, ICE, SANS, TEAL, canvasTexture, easeOut, smooth } from '../shared';
-import { V, box, dais, joined, put, rbox, solid, strand, type ExhibitDef } from './kit';
+import { V, box, dais, joined, merge, put, rbox, solid, strand, type ExhibitDef } from './kit';
 
 /** Form types the engine reads, from its README. */
 const FORMS = ['FORM 4', 'SCHEDULE 13D', 'FORM 144', 'FORM 13F', 'SCHEDULE 13G', 'FORM N-PORT', 'FORM 3'];
@@ -59,9 +59,10 @@ export const ownership: ExhibitDef = {
     slabs.rotation.x = lean;
     group.add(slabs);
     solid(FORMS.map((_, i) => rbox(SLAB.w, SLAB.h, SLAB.d, 0.09, X(i), SLAB.h / 2, 0)), stone, slabs);
-    FORMS.forEach((name, i) => {
-      const art = canvasTexture(512, 1056, (x) => {
-        x.clearRect(0, 0, 512, 1056);
+    // All the engraving on one sheet, so the rack is drawn in one go.
+    const art = canvasTexture(512 * N, 1056, (x) => {
+      FORMS.forEach((name, i) => {
+        x.setTransform(1, 0, 0, 1, i * 512, 0);
         x.fillStyle = '#fff';
         x.font = `640 ${name.length > 9 ? 52 : 70}px ${SANS}`;
         x.fillText(name, 44, 128);
@@ -80,16 +81,22 @@ export const ownership: ExhibitDef = {
           x.fillRect(66, y + 98, 70 + ((i * 17 + k * 47) % 130), 7);
         });
       });
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.w, SLAB.h).translate(X(i), SLAB.h / 2, SLAB.d / 2 + 0.012), new THREE.MeshStandardMaterial({ map: art, color: '#12191b', transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }));
-      face.receiveShadow = true;
-      slabs.add(face);
-      // The same engraving, relit in teal as the scan passes and left faintly on.
-      const lit = new THREE.Mesh(face.geometry.clone().translate(0, 0, 0.01), beam({
-        color: TEAL, gain: 1, power, uniforms: { uArt: { value: art }, uScan: scan }, pars: 'uniform sampler2D uArt; uniform float uScan;',
-        body: 'float m = texture2D(uArt, vUv).a; float d = uScan - vP.x; a = m * (d > 0.0 ? 0.9 + exp(-d * 1.4) * 2.6 : 0.0) + exp(-d * d * 24.0) * 1.1;',
-      }));
-      slabs.add(lit);
     });
+    const sheets = merge(FORMS.map((_, i) => {
+      const g = new THREE.PlaneGeometry(SLAB.w, SLAB.h).translate(X(i), SLAB.h / 2, SLAB.d / 2 + 0.012);
+      const uv = g.attributes.uv!;
+      for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / N);
+      return g;
+    }));
+    const face = new THREE.Mesh(sheets, new THREE.MeshStandardMaterial({ map: art, color: '#12191b', transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }));
+    face.receiveShadow = true;
+    slabs.add(face);
+    // The same engraving, relit in teal as the scan passes and left faintly on.
+    const lit = new THREE.Mesh(face.geometry.clone().translate(0, 0, 0.01), beam({
+      color: TEAL, gain: 1, power, uniforms: { uArt: { value: art }, uScan: scan }, pars: 'uniform sampler2D uArt; uniform float uScan;',
+      body: 'float m = texture2D(uArt, vUv).a; float d = uScan - vP.x; a = m * (d > 0.0 ? 0.9 + exp(-d * 1.4) * 2.6 : 0.0) + exp(-d * d * 24.0) * 1.1;',
+    }));
+    slabs.add(lit);
 
     // ----- the scanner: a bronze gantry that carries the line of light
     const gantry = new THREE.Group();
@@ -146,6 +153,7 @@ export const ownership: ExhibitDef = {
     return {
       exhibit: {
         group,
+        movers: [gantry],
         update(t) {
           last = t;
           const q = (t + offset) % PERIOD;

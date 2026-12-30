@@ -10,6 +10,15 @@ export const G = {
   power: { value: new Array<number>(7).fill(0) },
 };
 
+/** Colour brighter than white in half the memory, where the device can draw to it. */
+export function slim(renderer: THREE.WebGLRenderer, ...targets: THREE.WebGLRenderTarget[]) {
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return;
+  for (const { texture } of targets) {
+    texture.type = THREE.UnsignedInt101111Type;
+    texture.format = THREE.RGBFormat;
+  }
+}
+
 export const TEAL = new THREE.Color(0.1, 0.78, 0.74);
 export const BRONZE = new THREE.Color(1.0, 0.5, 0.18);
 export const ICE = new THREE.Color(0.62, 0.95, 1.0);
@@ -52,11 +61,15 @@ export interface Quality {
   /** Floor reflection resolution relative to the screen, or 0 for none. */
   reflection: number;
   msaa: number;
+  /** Contact shade and light rays: how many times smaller than the screen shade is worked out, or 0 for neither. */
+  light: number;
 }
 
 /** One stop on the journey. */
 export interface Exhibit {
   group: THREE.Group;
+  /** The parts of it that move or hide on their own. Everything else is joined together once built. */
+  movers: THREE.Object3D[];
   /** Runs each frame while the exhibit has power. `t` is seconds since it woke. */
   update(t: number, dt: number, power: number): void;
   /** Runs the exhibit's button. May return the label the button should show next. */

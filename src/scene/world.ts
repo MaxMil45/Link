@@ -1,7 +1,8 @@
 /** The place itself: sky, sea, the disc with its channels, reflections and light. */
 import * as THREE from 'three';
 import { HAZE_GLSL } from './materials';
-import { COUNT, DISC, G, OUTER, SEA, type Quality } from './shared';
+import { COUNT, DISC, G, OUTER, SEA, slim, type Quality } from './shared';
+import { Sky, SKY_GLSL, dust } from './sky';
 
 /** Renders the world mirrored in y = 0, for the polished floor and the sea. */
 export class Mirror {
@@ -10,6 +11,10 @@ export class Mirror {
   enabled: boolean;
   private camera = new THREE.PerspectiveCamera();
   private flip = new THREE.Matrix4().makeScale(1, -1, 1);
+  private plane = new THREE.Plane();
+  private v = new THREE.Vector4();
+  private q = new THREE.Vector4();
+  private seen: boolean[] = [];
 
   constructor(public scale: number) {
     this.enabled = scale > 0;
@@ -32,9 +37,12 @@ export class Mirror {
     const p = c.projectionMatrix.elements;
     p[9] = -p[9]!;
     // Clip everything below the floor with an oblique near plane.
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02).applyMatrix4(c.matrixWorldInverse);
-    const v = new THREE.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
-    const q = new THREE.Vector4((Math.sign(v.x) + p[8]!) / p[0]!, (Math.sign(v.y) + p[9]!) / p[5]!, -1, (1 + p[10]!) / p[14]!);
+    const { plane, seen } = this;
+    plane.normal.set(0, 1, 0);
+    plane.constant = 0.02;
+    plane.applyMatrix4(c.matrixWorldInverse);
+    const v = this.v.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    const q = this.q.set((Math.sign(v.x) + p[8]!) / p[0]!, (Math.sign(v.y) + p[9]!) / p[5]!, -1, (1 + p[10]!) / p[14]!);
     v.multiplyScalar(2 / v.dot(q));
     p[2] = v.x;
     p[6] = v.y;
@@ -43,8 +51,10 @@ export class Mirror {
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     this.matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
 
-    const seen = hidden.map((o) => o.visible);
-    hidden.forEach((o) => (o.visible = false));
+    hidden.forEach((o, i) => {
+      seen[i] = o.visible;
+      o.visible = false;
+    });
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.target);
@@ -56,28 +66,31 @@ export class Mirror {
   }
 }
 
-function skyMaterial() {
+function skyMaterial(sky: Sky) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { uCore: G.core, uTime: G.time },
+    uniforms: { uCore: G.core, uTime: G.time, tSky: { value: sky.target.texture } },
     vertexShader: /* glsl */ `
       varying vec3 vP;
       void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
     fragmentShader: /* glsl */ `
       varying vec3 vP; uniform float uCore, uTime;
       ${HAZE_GLSL}
-      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+      ${SKY_GLSL}
+      float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main() {
         vec3 d = normalize(vP - cameraPosition);
-        float y = max(d.y, 0.0);
-        vec3 col = mix(vec3(0.010, 0.030, 0.038), vec3(0.0016, 0.005, 0.0085), smoothstep(0.0, 0.55, y));
-        // A slow cloud deck, lit from below by the machine.
-        vec2 q = d.xz / (y + 0.12) * 1.1 + uTime * 0.004;
-        float c = n2(q) * 0.5 + n2(q * 2.1 + 3.0) * 0.28 + n2(q * 4.3 + 7.0) * 0.15 + n2(q * 9.0) * 0.07;
-        col += vec3(0.007, 0.022, 0.026) * smoothstep(0.42, 0.8, c) * smoothstep(0.02, 0.22, y) * (0.5 + exp(-dot(d.xz, d.xz) * 0.2));
+        vec3 col = skyAt(d);
+        // One star at most to a cell, never thinner than a pixel so none of them crawl.
+        vec3 q = d * 90.0, id = floor(q); float s = h3(id);
+        if (s > 0.955) {
+          vec3 o = 0.3 + 0.4 * vec3(h3(id + 3.1), h3(id + 7.7), h3(id + 5.3));
+          float r = length(cross(id + o, d)), px = max(length(fwidth(q)), 1e-4), size = max(px * 0.8, 0.035);
+          float mag = pow(h3(id + 1.7), 4.0);
+          col += mix(vec3(0.6, 0.9, 1.0), vec3(1.0, 0.8, 0.6), h3(id + 9.1)) * (0.10 + 1.5 * mag) * smoothstep(size, 0.0, r)
+            * smoothstep(0.03, 0.3, d.y) * (0.75 + 0.25 * sin(uTime * (0.6 + s * 20.0) + s * 900.0));
+        }
         col += vec3(0.05, 0.42, 0.46) * hazeAt(cameraPosition, cameraPosition + d * 900.0, 0.0).y * uCore * 0.55;
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -135,6 +148,7 @@ const FLOOR_LIGHT = /* glsl */ `
 const SEA_FRAGMENT = /* glsl */ `
   varying vec3 vW; uniform sampler2D tMirror; uniform mat4 uMirror; uniform float uHasMirror, uTime, uCore, uHaze;
   ${HAZE_GLSL}
+  ${SKY_GLSL}
   float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec2 grad(vec2 p) {
     vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
@@ -149,7 +163,7 @@ const SEA_FRAGMENT = /* glsl */ `
     vec3 n = normalize(vec3(-g.x * 0.42 * calm, 1.0, -g.y * 0.42 * calm));
     float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0);
     vec3 r = reflect(v, n); r.y = abs(r.y);
-    vec3 col = mix(vec3(0.012, 0.036, 0.045), vec3(0.002, 0.006, 0.01), smoothstep(0.0, 0.5, r.y));
+    vec3 col = skyAt(r);
     col += vec3(0.05, 0.42, 0.46) * hazeAt(vW, vW + r * 500.0, 0.0).y * uCore * 1.1;
     if (uHasMirror > 0.5) {
       vec4 mp = uMirror * vec4(vW, 1.0); vec2 muv = mp.xy / mp.w + n.xz * vec2(0.10, 0.16);
@@ -158,8 +172,17 @@ const SEA_FRAGMENT = /* glsl */ `
       col = mix(col, max(col, rf), e.x * e.y * step(0.0, mp.w));
     }
     col = vec3(0.0015, 0.006, 0.008) + col * fr;
+    // The disc's lit rim spills onto the swell around it.
+    float shore = max(length(p) - 118.0, 0.0);
+    vec2 away = p / max(length(p), 1.0);
+    float facing = clamp(0.35 - dot(n.xz, away) * 2.4, 0.0, 1.5);
+    // Slow rings of light run out from it, broken up by the water.
+    float ripple = pow(0.5 + 0.5 * sin(shore * 0.16 - uTime * 0.55 + (g.x + g.y) * 2.2), 7.0) * exp(-shore * 0.013) * smoothstep(0.0, 12.0, shore);
+    col += vec3(0.02, 0.30, 0.30) * uCore * (facing * (exp(-shore * 0.14) * 0.36 + exp(-shore * 0.03) * 0.07) + ripple * 0.26 * (0.4 + facing));
     vec2 hz = hazeAt(cameraPosition, vW, uHaze);
-    col = mix(col, vec3(0.008, 0.026, 0.033), max(hz.x, smoothstep(300.0, 1200.0, d))) + vec3(0.05, 0.42, 0.46) * hz.y * uCore * 0.55;
+    // Far off, water and sky meet in the same colour.
+    vec3 rest = mix(vec3(0.008, 0.026, 0.033), skyAt(vec3(v.x, 0.004, v.z)) * 0.8, smoothstep(250.0, 900.0, d));
+    col = mix(col, rest, max(hz.x, smoothstep(300.0, 1200.0, d))) + vec3(0.05, 0.42, 0.46) * hz.y * uCore * 0.55;
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -176,13 +199,19 @@ export class World {
   inner = new THREE.PointLight('#3fe6dc', 0, 90, 1.7);
   back = new THREE.PointLight('#2aa7c4', 0, 120, 1.7);
   floor: THREE.Mesh;
+  sky: Sky;
+  motes: ReturnType<typeof dust>;
   sea: THREE.Mesh;
 
   constructor(renderer: THREE.WebGLRenderer, stone: THREE.Texture, quality: Quality) {
     const { scene, key } = this;
     scene.fog = new THREE.Fog(new THREE.Color(0.008, 0.026, 0.033), 0, HAZE);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 48, 24), skyMaterial());
-    sky.renderOrder = -1;
+    this.sky = new Sky(quality);
+    this.motes = dust({ high: 2600, medium: 1400, low: 600 }[quality.tier]);
+    scene.add(this.motes.points);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 48, 24), skyMaterial(this.sky));
+    // Nearest first, so nothing is worked out that ends up hidden.
+    sky.renderOrder = 3;
     scene.add(sky);
     scene.environment = this.environment(renderer);
     scene.environmentIntensity = 0.55;
@@ -197,6 +226,7 @@ export class World {
     scene.add(key, key.target, this.accent, this.warm, this.inner, this.back);
 
     this.mirror = new Mirror(quality.reflection);
+    slim(renderer, this.mirror.target);
     const shared = {
       tMirror: { value: this.mirror.target.texture }, uMirror: { value: this.mirror.matrix },
       uHasMirror: { value: this.mirror.enabled ? 1 : 0 }, uTime: G.time, uCore: G.core,
@@ -224,12 +254,14 @@ export class World {
     this.sea = new THREE.Mesh(
       new THREE.CircleGeometry(1300, 96).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
-        uniforms: { ...shared, uHaze: { value: HAZE } },
+        uniforms: { ...shared, uHaze: { value: HAZE }, tSky: { value: this.sky.target.texture } },
         vertexShader: 'varying vec3 vW; void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
         fragmentShader: SEA_FRAGMENT,
       }),
     );
     this.sea.position.y = SEA;
+    this.floor.renderOrder = 1;
+    this.sea.renderOrder = 2;
     scene.add(this.floor, this.sea);
   }
 
