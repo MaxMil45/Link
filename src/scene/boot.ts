@@ -99,34 +99,64 @@ addEventListener('scroll', sync, { passive: true });
 addEventListener('resize', sync);
 sync();
 
+const stills = document.querySelector<HTMLButtonElement>('[data-stills]');
+function syncMode() {
+  if (!stills) return;
+  stills.hidden = !window.WebGL2RenderingContext || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  stills.textContent = root.dataset.scene === 'live' ? 'Use still images' : 'Try 3D view';
+}
+syncMode();
+stills?.addEventListener('click', () => {
+  const live = root.dataset.scene === 'live';
+  try {
+    if (live) localStorage.setItem('portfolio-stills', 'yes');
+    else localStorage.removeItem('portfolio-stills');
+  } catch { /* Storage is optional. */ }
+  if (live) useStills();
+  else location.reload();
+});
+
 function useStills() {
   teardown?.();
   teardown = null;
   stage?.dispose();
   stage = null;
+  Reflect.deleteProperty(window, '__stage');
+  if (view) delete view.dataset.ready;
   root.classList.remove('flying');
   // Sections are shorter with stills, so hold on to the one being read.
   const reading = [...stops, ...(after ? [after] : [])].filter((s) => s.getBoundingClientRect().top <= innerHeight / 2).pop();
   const top = reading?.getBoundingClientRect().top ?? 0;
   root.dataset.scene = 'still';
+  syncMode();
   if (reading) scrollBy(0, reading.getBoundingClientRect().top - (reading === after ? top : Math.max(0, top)));
 }
 
 async function begin() {
   if (!canvas || !view || root.dataset.scene !== 'live') return;
+  const onLost = (event: Event) => {
+    event.preventDefault();
+    useStills();
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
+  teardown = () => canvas.removeEventListener('webglcontextlost', onLost);
+  let loading: Stage | undefined;
   try {
     const { Stage } = await import('./stage');
     await Promise.all([
       document.fonts.load('600 20px "Archivo Variable"'),
       document.fonts.load('500 20px "Martian Mono Variable"'),
     ]);
+    if (root.dataset.scene !== 'live') return;
     const s = new Stage(canvas, exhibitIds);
+    loading = s;
     await s.load((done) => view.style.setProperty('--loaded', String(done)));
     if (root.dataset.scene !== 'live') {
       s.dispose();
       return;
     }
     stage = s;
+    loading = undefined;
     Object.assign(window, { __stage: s });
     s.onDraw = () => {
       drawLabels(s);
@@ -134,10 +164,6 @@ async function begin() {
     };
     s.shown = s.wanted = route();
     s.go(route());
-    const onLost = (e: Event) => {
-      e.preventDefault();
-      useStills();
-    };
     const onPointer = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') s.pointer.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
     };
@@ -152,7 +178,6 @@ async function begin() {
       gate();
     });
 
-    canvas.addEventListener('webglcontextlost', onLost);
     addEventListener('pointermove', onPointer, { passive: true });
     resizeObserver.observe(canvas);
     viewObserver.observe(view);
@@ -167,6 +192,7 @@ async function begin() {
     gate();
     view.dataset.ready = '';
   } catch (error) {
+    loading?.dispose();
     console.warn('[scene] showing stills instead:', error);
     useStills();
   }

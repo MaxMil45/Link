@@ -69,6 +69,7 @@ const node = (i: number) => {
           <h1><span>{first}</span> <span>{rest.join(' ')}</span></h1>
           <p class="lead">{config.bio}</p>
           <p class="go"><a href={`#${projects[0]?.id}`}>Start with {projects[0]?.title}</a> <a class="quiet" href="#overview">See the overview</a></p>
+          <button type="button" data-stills hidden>Use still images</button>
         </div>
       </section>
 

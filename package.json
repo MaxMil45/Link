@@ -27,6 +27,7 @@
     "@types/culori": "^4.0.1",
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   }

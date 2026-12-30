@@ -39,3 +39,43 @@ Focused engineering backlog tied to concrete gaps in the current codebase.
 ## Completed
 
 - **Eliminate duplicated exhibit ordering and hardcoded counts** — Added a single-source exhibit registry (`src/scene/exhibits/registry.ts` + keyed `EXHIBIT_REGISTRY` / `resolveExhibits` in `src/scene/exhibits/index.ts`), derived `COUNT`, `G.power` sizing, floor shader spokes, and camera stops from the registry and active DOM exhibit order (`data-exhibit`), validated `tessera.yml` project IDs against registered exhibits in `src/lib/config.ts`, updated `tools/assets/capture.mjs` to read stop order from the page, and added registry/config tests.
+
+## Readiness review · 30 December 2026
+
+**7.5/10** across core usefulness (2.5/3), reliability evidence (2/3), ease of use (1.5/2) and release readiness (1.5/2).
+
+The 3D exhibits have a still-image fallback. The current build checks can pass even when a visitor cannot reach a project link.
+
+- [ ] Extend items 2 and 4 with a direct-link test for every exhibit. Load each anchor with WebGL disabled and again with reduced motion. Use the keyboard to open the intended project.
+- [ ] Run the check on the built site at phone and desktop widths in CI. Fail on a mismatched destination, hidden focus or horizontal overflow and attach the failing screenshot.
+
+## Cold-load baseline (30 December 2026)
+
+After `npm run build`, run `node tools/assets/check-links.mjs`. The PR check
+uses five fresh Chrome contexts per viewport with reduced motion and WebGL
+disabled. It opens the first linked project directly, then checks keyboard focus.
+On a Windows i7-12700H, median uncompressed local file sizes were 442,563 bytes
+at 390 px and 592,189 bytes at 1280 px. Median times to focus were 131 ms and
+135 ms. CI fails above 110% of the corresponding byte baseline. Investigate
+changes before resetting it. Timings include automation overhead and are
+informational. Measure deployed transfers and GPU rendering separately.
+
+## What would earn 10/10
+
+Every visitor can reach the right project and understand its result even if the 3D scene cannot start.
+
+- [ ] **Core usefulness (3 points)** — Give each exhibit a concise problem, result and working destination drawn from the same configuration as the navigation. Check that changing exhibit order preserves existing deep links.
+- [ ] **Reliability evidence (3 points)** — Run the built-site checks above on pull requests. Simulate a failed scene asset and loss of graphics context. Confirm navigation stays usable and a still image replaces the failed view.
+- [ ] **Ease of use (2 points)** — Test keyboard order, visible focus, 200% zoom and reduced motion. Verify the fallback can be chosen without waiting for the renderer and that the configured theme matches the page.
+- [ ] **Release readiness (2 points)** — Measure initial bytes and time to the first usable link over five cold loads on a named device. Set a budget from the baseline and investigate regressions above 10%. Check the deployed base path and social preview.
+
+Reassess from 7.5/10 against the four categories above. Keep credit for existing evidence. For each completed check, record the build, environment, expected and observed result, and a link to the test or anonymised notes. Reserve full marks for demonstrated results with no unresolved critical failures in the supported workflow.
+
+## Critical review · 30 December 2026
+
+A persistent stills toggle (`src/pages/index.astro:72`), OG image generation (`src/pages/og.png.ts`), context-loss fallback (`src/scene/boot.ts:134`), and active `palette.ts` imports already exist; exhibit JSON files load only with the 3D scene bundle, not on initial still load.
+
+- **ADD (`partial`):** Graduate Problem / Result / Limit / Link cards across all exhibits so they work immediately without 3D. (Archivo font for `og.png.ts` is already tracked in roadmap item 5.)
+- **CUT:** Archive `draft/result-panel` once its unique commit is used.
+- **Real-world run:** Measure deployed transfer size and physical GPU recovery/performance.
+- **Owner decision:** How `theme.seed` / `theme.mode` should behave and where the stills toggle should sit.

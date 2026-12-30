@@ -31,6 +31,9 @@ const { title, description = '', seed, type, noindex } = Astro.props;
         } catch {
           live = false;
         }
+        try {
+          if (localStorage.getItem('portfolio-stills') === 'yes') live = false;
+        } catch { /* The browser may block storage. */ }
         document.documentElement.dataset.scene = live ? 'live' : 'still';
       })();
     </script>

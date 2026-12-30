@@ -120,6 +120,17 @@ a {
   gap: 28px;
 }
 
+[data-stills] {
+  color: var(--ink);
+  font: inherit;
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
 /* ---------- the journey */
 
 .journey {
