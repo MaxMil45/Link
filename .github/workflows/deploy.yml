@@ -13,9 +13,10 @@ permissions:
   pages: write
   id-token: write
 
+# A deploy that has started is left to finish. Only the newest waiting one runs after it.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the pull request replaces the run in progress.
+concurrency:
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
