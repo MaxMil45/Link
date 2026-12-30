@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { stringify } from 'yaml';
+import { EXHIBIT_IDS } from '../scene/exhibits/registry';
 import { isActive, loadConfig } from './config';
 
 async function withConfig(tile: object, check: (path: string) => void, extra: object = {}): Promise<void> {
@@ -54,7 +55,7 @@ test('rejects a schedule ending before it starts', async () => {
 });
 
 const project = {
-  id: 'example',
+  id: EXHIBIT_IDS[0],
   title: 'Example',
   summary: 'What it does.',
   tech: ['TypeScript'],
@@ -82,11 +83,25 @@ test('rejects two projects with the same id', async () => {
   await withProjects([project, project], (path) => assert.throws(() => loadConfig(path), /different id/));
 });
 
-test('every project in tessera.yml has an exhibit, and private ones have no link', () => {
+test('rejects a project whose id is not a registered exhibit', async () => {
+  await withProjects([{ ...project, id: 'not-an-exhibit' }], (path) =>
+    assert.throws(() => loadConfig(path), /must match a registered exhibit/),
+  );
+});
+
+test('accepts registered exhibits in a custom order or subset', async () => {
+  const custom = [EXHIBIT_IDS[EXHIBIT_IDS.length - 1]!, EXHIBIT_IDS[0]!];
+  await withProjects(
+    custom.map((id) => ({ ...project, id })),
+    (path) => assert.deepEqual(loadConfig(path).projects.map((p) => p.id), custom),
+  );
+});
+
+test('every project in tessera.yml matches the registered exhibits, and private ones have no link', () => {
   const { projects } = loadConfig();
   assert.deepEqual(
-    projects.map((p) => p.id),
-    ['smartdoorbell', 'knightforge', 'contextflow', 'ownership', 'stonesoup', 'gamesboard', 'whydunit'],
+    [...projects.map((p) => p.id)].sort(),
+    [...EXHIBIT_IDS].sort(),
   );
   for (const p of projects) {
     if (p.status === 'Currently building') assert.equal(p.url, undefined);

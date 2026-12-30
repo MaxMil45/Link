@@ -13,7 +13,17 @@ const out = fileURLToPath(new URL('../../src/assets/stills/', import.meta.url));
 mkdirSync(out, { recursive: true });
 
 /** Seconds after each stop wakes: the moment that best explains it. */
-const STOPS = [['arrival', 6], ['smartdoorbell', 6.2], ['knightforge', 5.4], ['contextflow', 4.6], ['ownership', 7.4], ['stonesoup', 6], ['gamesboard', 13], ['whydunit', 9.2], ['overview', 3]];
+const TIMINGS = {
+  arrival: 6,
+  smartdoorbell: 6.2,
+  knightforge: 5.4,
+  contextflow: 4.6,
+  ownership: 7.4,
+  stonesoup: 6,
+  gamesboard: 13,
+  whydunit: 9.2,
+  overview: 3,
+};
 const SHAPES = { wide: [1600, 900], tall: [720, 1280] };
 
 // Written together at the end: a dev server reloads the page when these files change.
@@ -37,7 +47,10 @@ for (const [shape, [width, height]] of Object.entries(SHAPES)) {
     done.set(name, await sharp(png).webp({ quality: 74, smartSubsample: true }).toBuffer());
     console.log(name);
   };
-  for (const [i, [name, t]] of STOPS.entries()) await shoot(`${name}-${shape}`, i, t);
+  const stopNames = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-stop]')].map((el) => (el.id === 'top' ? 'arrival' : el.id)),
+  );
+  for (const [i, name] of stopNames.entries()) await shoot(`${name}-${shape}`, i, TIMINGS[name] ?? 5);
   if (shape === 'wide') await shoot('social', 0, 6, [1200, 630]);
   await page.close();
 }

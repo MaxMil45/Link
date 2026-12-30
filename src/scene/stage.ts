@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, FXAAEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
 import { loadAssets } from './assets';
 import { bake } from './bake';
-import { Director, STOPS } from './director';
+import { Director } from './director';
 import { Figure } from './figure';
 import { Materials } from './materials';
-import { COUNT, G, RING, angleOf, clamp, lerp, slim, smooth, type Exhibit, type Quality } from './shared';
+import { G, RING, angleOf, clamp, lerp, setPowerCount, slim, smooth, type Exhibit, type Quality } from './shared';
 import { LightEffect } from './post';
 import { World } from './world';
-import { EXHIBITS } from './exhibits';
+import { resolveExhibits } from './exhibits';
+import type { ExhibitDef } from './exhibits/kit';
 
 export const QUALITY: Record<Quality['tier'], Quality> = {
   high: { tier: 'high', dpr: 1.5, shadow: 2048, reflection: 0.5, msaa: 4, light: 2 },
@@ -60,8 +61,9 @@ export class Stage {
   private world!: World;
   private figure!: Figure;
   private director!: Director;
+  private defs: ExhibitDef[];
   private exhibits: Exhibit[] = [];
-  private wokeAt: (number | null)[] = new Array<number | null>(COUNT).fill(null);
+  private wokeAt: (number | null)[];
   private leap: { from: THREE.Vector3; look: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Vector3; shift: [number, number]; sweep: number; origin: number; t: number; time: number } | null = null;
   private glide: { from: number; t: number } | null = null;
   /** The camera's path before sway is added, and how fast it and the look-at point are moving. */
@@ -92,7 +94,9 @@ export class Stage {
   /** Called after each picture, for page elements that follow the scene. */
   onDraw?: () => void;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, exhibitIds?: readonly string[]) {
+    this.defs = resolveExhibits(exhibitIds);
+    this.wokeAt = new Array<number | null>(this.defs.length).fill(null);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.quality = pickQuality(this.renderer.getContext() as WebGL2RenderingContext);
     this.stats.tier = this.quality.tier;
@@ -110,7 +114,8 @@ export class Stage {
     const { renderer, quality } = this;
     const mats = new Materials(assets.stone, quality.tier === 'high' ? 8 : 4);
     await new Promise((r) => setTimeout(r));
-    this.world = new World(renderer, assets.stone, quality);
+    setPowerCount(this.defs.length);
+    this.world = new World(renderer, assets.stone, quality, this.defs.length);
     const { scene } = this.world;
     // The scene is drawn several times a frame but only moves once.
     scene.matrixWorldAutoUpdate = false;
@@ -120,13 +125,13 @@ export class Stage {
 
     // Building takes a moment; hand the page back between pieces so scrolling stays smooth.
     const breathe = () => new Promise((r) => setTimeout(r));
-    for (const [i, make] of EXHIBITS.entries()) {
+    for (const [i, make] of this.defs.entries()) {
       await breathe();
       const power = { value: 0 };
       const { exhibit } = make.create({ assets, mats, power, quality, world: this.world });
       await breathe();
       bake(exhibit.group, exhibit.movers, mats);
-      const a = angleOf(i);
+      const a = angleOf(i, this.defs.length);
       exhibit.group.position.set(Math.sin(a) * RING, 0, Math.cos(a) * RING);
       exhibit.group.rotation.y = a;
       scene.add(exhibit.group);
@@ -135,7 +140,7 @@ export class Stage {
       exhibit.update(make.poster, 0, 0.4);
     }
     await breathe();
-    this.director = new Director(EXHIBITS.map((e) => e.framing));
+    this.director = new Director(this.defs.map((e) => e.framing));
 
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: quality.msaa });
     this.composer.addPass(new RenderPass(scene, this.camera));
@@ -181,7 +186,7 @@ export class Stage {
     this.still = true;
     const groups = this.exhibits.map((e) => e.group);
     groups.forEach((g) => (g.visible = false));
-    for (let i = 0; i <= COUNT; i++) {
+    for (let i = 0; i <= this.defs.length; i++) {
       const root = i ? groups[i - 1]! : this.figure.group;
       const was: [THREE.Object3D, boolean, boolean][] = [];
       root.traverse((o) => {
@@ -220,12 +225,16 @@ export class Stage {
     this.stats.dpr = this.dpr;
   }
 
+  private get stops() {
+    return this.defs.length + 2;
+  }
+
   /**
    * Ask for a point on the route. Scrolling is followed; a jump becomes one slow flight, along
    * the outer channel to a neighbour or straight across to anything further.
    */
   go(s: number) {
-    const target = clamp(s, 0, STOPS - 1);
+    const target = clamp(s, 0, this.stops - 1);
     const jump = Math.abs(target - this.wanted) > 0.5;
     const far = Math.abs(target - this.shown) > 1.35;
     if (!this.still && (jump || (far && !this.leap))) {
@@ -416,7 +425,7 @@ export class Stage {
     const near = Math.round(shown);
     const settled = this.leap && !leaving ? clamp((this.leap.t - 0.55) / 0.45) : 1;
     const travel = Math.abs(shown - near) * 2;
-    const ends = 1 - Math.min(1, Math.min(Math.abs(shown), Math.abs(shown - (STOPS - 1))) / 0.5);
+    const ends = 1 - Math.min(1, Math.min(Math.abs(shown), Math.abs(shown - (this.stops - 1))) / 0.5);
     G.core.value = 0.25 + 0.75 * smooth(this.opened, 0.05, 0.6);
     (world.scene.fog as THREE.Fog).near = 0.55 * G.core.value;
     // Step the figure back into the haze while an exhibit has the stage.
@@ -433,7 +442,7 @@ export class Stage {
       if (d < 0.32 && settled > 0.4 && this.wokeAt[i] === null) this.wokeAt[i] = G.time.value;
       if (d > 0.9) this.wokeAt[i] = null;
       const awake = this.wokeAt[i];
-      e.group.visible = d < 1.6 || near === 0 || near >= STOPS - 1 || this.leap !== null || this.inView(e.group);
+      e.group.visible = d < 1.6 || near === 0 || near >= this.stops - 1 || this.leap !== null || this.inView(e.group);
       if (awake !== null && awake !== undefined) e.update(G.time.value - awake, dt, p.value);
     });
 
@@ -446,9 +455,9 @@ export class Stage {
     }
     const lit = clamp(this.keyLevel);
     const at = this.focus - 1;
-    if (at >= 0 && at < COUNT) {
-      const a = angleOf(at);
-      const f = EXHIBITS[at]!;
+    if (at >= 0 && at < this.defs.length) {
+      const a = angleOf(at, this.defs.length);
+      const f = this.defs[at]!;
       const base = t1.set(0, 0, RING).applyAxisAngle(UP, a);
       const turn = (at: readonly [number, number, number]) => t2.set(...at).applyAxisAngle(UP, a);
       world.aim(t3.copy(base).setY(6), turn(f.key).normalize(), 21);

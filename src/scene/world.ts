@@ -101,17 +101,17 @@ function skyMaterial(sky: Sky) {
   });
 }
 
-const FLOOR_PARS = /* glsl */ `
+const floorPars = (count: number) => /* glsl */ `
   varying vec3 vW; uniform sampler2D uStone, tMirror; uniform mat4 uMirror;
-  uniform float uHasMirror, uTime, uCore; uniform float uPowerAll[${COUNT}];
+  uniform float uHasMirror, uTime, uCore; uniform float uPowerAll[${Math.max(1, count)}];
   float band(float d, float w) { float a = fwidth(d) * 1.2; return 1.0 - smoothstep(w - a, w + a, abs(d)); }`;
 
-const FLOOR_ALBEDO = /* glsl */ `
+const floorAlbedo = (count: number) => /* glsl */ `
   float r = length(vW.xz); float ang = atan(vW.x, vW.z); if (ang < 0.0) ang += 6.2831853;
-  float stepA = 6.2831853 / ${COUNT + 1}.0;
+  float stepA = 6.2831853 / ${count + 1}.0;
   float k = floor(ang / stepA + 0.5); float side = (ang - k * stepA) * r;
-  int id = int(k) - 1; bool front = id < 0 || id >= ${COUNT};
-  float pw = 0.0; for (int i = 0; i < ${COUNT}; i++) if (i == id) pw = uPowerAll[i];
+  int id = int(k) - 1; bool front = id < 0 || id >= ${count};
+  float pw = 0.0; for (int i = 0; i < ${count}; i++) if (i == id) pw = uPowerAll[i];
   vec4 s1 = texture2D(uStone, vW.xz * 0.021); vec4 s2 = texture2D(uStone, vW.zx * 0.047 + 0.4);
   // Black marble slabs with pale inlaid bands.
   vec3 black = vec3(0.010, 0.015, 0.017) + vec3(0.11, 0.15, 0.16) * smoothstep(0.12, 0.65, s1.g * 0.65 + s2.g * 0.35);
@@ -208,7 +208,7 @@ export class World {
   sea: THREE.Mesh;
   private dome: THREE.Mesh;
 
-  constructor(renderer: THREE.WebGLRenderer, stone: THREE.Texture, quality: Quality) {
+  constructor(renderer: THREE.WebGLRenderer, stone: THREE.Texture, quality: Quality, count: number = COUNT) {
     const { scene, key } = this;
     scene.fog = new THREE.Fog(new THREE.Color(0.008, 0.026, 0.033), 0, HAZE);
     this.sky = new Sky(quality);
@@ -238,14 +238,15 @@ export class World {
     };
 
     const fm = new THREE.MeshStandardMaterial();
+    fm.customProgramCacheKey = () => `floor-${count}`;
     fm.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, shared, { uStone: { value: stone }, uPowerAll: G.power });
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\n varying vec3 vW;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${FLOOR_PARS}`)
-        .replace('#include <map_fragment>', FLOOR_ALBEDO)
+        .replace('#include <common>', `#include <common>\n${floorPars(count)}`)
+        .replace('#include <map_fragment>', floorAlbedo(count))
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.16, 0.34, pale), 0.35, lip);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = lip;')
         .replace('#include <emissivemap_fragment>', FLOOR_LIGHT)

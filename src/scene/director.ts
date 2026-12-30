@@ -1,4 +1,4 @@
-/** The camera's route: arrival, seven stops linked by the outer channel, and a last look back. */
+/** The camera's route: arrival, exhibit stops linked by the outer channel, and a last look back. */
 import * as THREE from 'three';
 import { COUNT, OUTER, RING, angleOf, clamp, lerp, smooth } from './shared';
 
@@ -26,8 +26,8 @@ export interface Framing {
   tall?: number;
 }
 
-const local = (i: number, [x, y, z]: [number, number, number]) => {
-  const a = angleOf(i);
+const local = (i: number, count: number, [x, y, z]: [number, number, number]) => {
+  const a = angleOf(i, count);
   const r = RING + z;
   return { a: a + Math.atan2(x, r), r: Math.hypot(x, r), h: y };
 };
@@ -41,8 +41,8 @@ export class Director {
 
   constructor(framings: Framing[]) {
     const stops = framings.map((f, i): Pose => {
-      const p = local(i, f.pos);
-      const l = local(i, f.look);
+      const p = local(i, framings.length, f.pos);
+      const l = local(i, framings.length, f.look);
       return { a: p.a, r: p.r, h: p.h, la: l.a, lr: l.r, lh: l.h, x: 0.15, tall: f.tall ?? 1.5 };
     });
     const arrive: Pose = { a: 0.17, r: 112, h: 7.5, la: 0, lr: 0, lh: 25.5, x: 0.15, tall: 1.5 };

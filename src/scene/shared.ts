@@ -1,5 +1,8 @@
 /** Values and small helpers used across the scene. */
 import * as THREE from 'three';
+import { EXHIBIT_COUNT } from './exhibits/registry';
+
+export const COUNT: number = EXHIBIT_COUNT;
 
 /** Uniforms shared by reference between every custom shader. */
 export const G = {
@@ -7,8 +10,13 @@ export const G = {
   /** How awake the central figure is, 0 to 1. */
   core: { value: 0 },
   /** Power of each exhibit, 0 to 1, in page order. */
-  power: { value: new Array<number>(7).fill(0) },
+  power: { value: new Array<number>(COUNT).fill(0) },
 };
+
+/** Resize the shared exhibit power uniform array in place so shader references stay valid. */
+export function setPowerCount(count: number) {
+  G.power.value = new Array<number>(Math.max(1, count)).fill(0);
+}
 
 /** Colour brighter than white in half the memory, where the device can draw to it. */
 export function slim(renderer: THREE.WebGLRenderer, ...targets: THREE.WebGLRenderTarget[]) {
@@ -28,10 +36,9 @@ export const RING = 74;
 export const OUTER = 104;
 export const DISC = 118;
 export const SEA = -7;
-export const COUNT = 7;
 
 /** Angle of exhibit `i`, measured from the front (+z). The front gap is the arrival view. */
-export const angleOf = (i: number) => ((i + 1) * Math.PI * 2) / (COUNT + 1);
+export const angleOf = (i: number, count: number = COUNT) => ((i + 1) * Math.PI * 2) / (count + 1);
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

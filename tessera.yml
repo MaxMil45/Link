@@ -14,9 +14,9 @@ theme:
   seed2: "#3c795d"
   mode: dark # auto | dark | light
 
-# The seven exhibits, in the order they stand around the figure. Each `id` matches
-# an exhibit in src/scene/exhibits; the text here is what visitors read. To reorder them, also
-# reorder EXHIBITS in src/scene/exhibits/index.ts and renew the stills (see README.md).
+# The exhibits, in the order they stand around the figure. Each `id` must match a registered
+# exhibit in src/scene/exhibits/; reordering here updates both the page and the 3D ring.
+# After reordering, renew the stills (see README.md).
 projects:
   - id: smartdoorbell
     title: SmartDoorBell

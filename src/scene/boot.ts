@@ -18,7 +18,8 @@ const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
 const now = document.querySelector<HTMLElement>('[data-now]');
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-action]')];
 const after = document.querySelector<HTMLElement>('#index');
-const COUNT = nodes.length;
+const exhibitIds = stops.map((s) => s.dataset.exhibit).filter((id): id is string => Boolean(id));
+const COUNT = exhibitIds.length;
 
 let stage: Stage | null = null;
 let teardown: (() => void) | null = null;
@@ -119,7 +120,7 @@ async function begin() {
       document.fonts.load('600 20px "Archivo Variable"'),
       document.fonts.load('500 20px "Martian Mono Variable"'),
     ]);
-    const s = new Stage(canvas);
+    const s = new Stage(canvas, exhibitIds);
     await s.load((done) => view.style.setProperty('--loaded', String(done)));
     if (root.dataset.scene !== 'live') {
       s.dispose();

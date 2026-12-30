@@ -76,7 +76,7 @@ const node = (i: number) => {
         const wide = still(p.id, 'wide');
         const tall = still(p.id, 'tall');
         return (
-          <section class="stop" id={p.id} data-stop aria-labelledby={`${p.id}-title`}>
+          <section class="stop" id={p.id} data-stop data-exhibit={p.id} aria-labelledby={`${p.id}-title`}>
             {wide && tall && (
               <picture class="stop-still">
                 <source media="(max-aspect-ratio: 1/1)" srcset={tall.src} width={tall.width} height={tall.height} />
@@ -104,7 +104,7 @@ const node = (i: number) => {
         {overview.wide && overview.tall && (
           <picture class="stop-still">
             <source media="(max-aspect-ratio: 1/1)" srcset={overview.tall.src} width={overview.tall.width} height={overview.tall.height} />
-            <img src={overview.wide.src} width={overview.wide.width} height={overview.wide.height} alt="All seven exhibits on their ring around the marble figure, seen from above." loading="lazy" decoding="async" />
+            <img src={overview.wide.src} width={overview.wide.width} height={overview.wide.height} alt={`All ${projects.length} exhibits on their ring around the marble figure, seen from above.`} loading="lazy" decoding="async" />
           </picture>
         )}
         <div class="panel">

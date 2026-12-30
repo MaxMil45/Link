@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { EXHIBIT_IDS, isExhibitId } from '../scene/exhibits/registry';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a hex colour like "#7c6cf0"');
 const size = z.enum(['1x1', '2x1', '2x2', '4x1']).default('1x1');
@@ -65,7 +66,10 @@ const tile = z.discriminatedUnion('type', [
 const project = z
   .object({
     /** Names the page section (`#knightforge`) and picks the exhibit in src/scene/exhibits. */
-    id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'must be lowercase letters, numbers and dashes'),
+    id: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]*$/, 'must be lowercase letters, numbers and dashes')
+      .refine(isExhibitId, `must match a registered exhibit (${EXHIBIT_IDS.join(', ')})`),
     title: z.string().min(1),
     summary: z.string().min(1),
     tech: z.array(z.string().min(1)).min(1),
