@@ -624,6 +624,7 @@ kbd {
 .after {
   padding: clamp(72px, 11vw, 160px) var(--gutter) 88px;
   border-top: 1px solid var(--line);
+  scroll-margin-top: 24px;
 }
 
 .after h2 {
@@ -755,6 +756,10 @@ a.tile:hover h3 {
 .tile dl {
   display: flex;
   gap: 24px;
+}
+
+.contact {
+  scroll-margin-top: 84px;
 }
 
 .contact .lead {
@@ -1015,6 +1020,16 @@ html:not([data-scene='live']) {
   }
 }
 
+@media (max-width: 480px) {
+  .bar a {
+    white-space: nowrap;
+  }
+
+  .bar nav {
+    gap: 16px;
+  }
+}
+
 @media (min-aspect-ratio: 1/1) and (max-height: 620px) {
   .panel h2 {
     font-size: 2.25rem;
@@ -1025,6 +1040,7 @@ html:not([data-scene='live']) {
   }
 
   .map {
+    top: auto;
     width: 112px;
     bottom: 12px;
   }
