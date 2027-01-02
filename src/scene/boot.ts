@@ -142,15 +142,19 @@ async function begin() {
   teardown = () => canvas.removeEventListener('webglcontextlost', onLost);
   let loading: Stage | undefined;
   try {
-    const { Stage } = await import('./stage');
-    await Promise.all([
+    const fonts = Promise.all([
       document.fonts.load('600 20px "Archivo Variable"'),
       document.fonts.load('500 20px "Martian Mono Variable"'),
     ]);
+    fonts.catch(() => {});
+    const { Stage } = await import('./stage');
     if (root.dataset.scene !== 'live') return;
+    const assets = Stage.preload?.((done) => view.style.setProperty('--loaded', String(done)));
+    // Prevent an unhandled rejection if Stage construction fails (e.g. WebGL2 unavailable).
+    assets?.catch(() => {});
     const s = new Stage(canvas, exhibitIds);
     loading = s;
-    await s.load((done) => view.style.setProperty('--loaded', String(done)));
+    await s.load((done) => view.style.setProperty('--loaded', String(done)), fonts, assets);
     if (root.dataset.scene !== 'live') {
       s.dispose();
       return;

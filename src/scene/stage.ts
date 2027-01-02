@@ -1,7 +1,7 @@
 /** Owns the renderer, the frame loop, and which exhibit is awake. */
 import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, FXAAEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
-import { loadAssets } from './assets';
+import { loadAssets, type Assets } from './assets';
 import { bake } from './bake';
 import { Director } from './director';
 import { Figure } from './figure';
@@ -94,6 +94,11 @@ export class Stage {
   /** Called after each picture, for page elements that follow the scene. */
   onDraw?: () => void;
 
+  /** Start fetching 3D models and textures before WebGL context setup finishes. */
+  static preload(onProgress: (done: number) => void) {
+    return loadAssets(onProgress);
+  }
+
   constructor(private canvas: HTMLCanvasElement, exhibitIds?: readonly string[]) {
     this.defs = resolveExhibits(exhibitIds);
     this.wokeAt = new Array<number | null>(this.defs.length).fill(null);
@@ -109,8 +114,8 @@ export class Stage {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
   }
 
-  async load(onProgress: (done: number) => void) {
-    const assets = await loadAssets(onProgress);
+  async load(onProgress: (done: number) => void, fontsReady: Promise<unknown> = Promise.resolve(), preloaded?: Promise<Assets>) {
+    const assets = await (preloaded ?? loadAssets(onProgress));
     const { renderer, quality } = this;
     const mats = new Materials(assets.stone, quality.tier === 'high' ? 8 : 4);
     await new Promise((r) => setTimeout(r));
@@ -122,6 +127,9 @@ export class Stage {
     mats.reflect(scene.environment);
     this.figure = new Figure(assets, mats);
     scene.add(this.figure.group);
+
+    // Exhibits draw text onto canvas textures; wait for webfonts only once they are needed.
+    await fontsReady;
 
     // Building takes a moment; hand the page back between pieces so scrolling stays smooth.
     const breathe = () => new Promise((r) => setTimeout(r));
